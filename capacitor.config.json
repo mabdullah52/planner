@@ -1,0 +1,13 @@
+{
+ "appId": "com.abdullah.planner2027",
+ "appName": "2027 Planner",
+ "webDir": "www",
+ "android": {
+  "backgroundColor": "#0c0c0d"
+ },
+ "plugins": {
+  "CapacitorHttp": {
+   "enabled": true
+  }
+ }
+}

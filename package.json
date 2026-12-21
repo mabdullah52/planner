@@ -1,0 +1,16 @@
+{
+ "name": "planner-2027",
+ "version": "1.0.0",
+ "private": true,
+ "scripts": {
+  "build": "echo web files are in www"
+ },
+ "dependencies": {
+  "@capacitor/android": "9.2.0",
+  "@capacitor/core": "9.2.0"
+ },
+ "devDependencies": {
+  "@capacitor/cli": "9.2.0",
+  "@capacitor/assets": "4.0.0"
+ }
+}
