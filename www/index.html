@@ -105,7 +105,7 @@ body::before{content:"";position:fixed;inset:-25%;z-index:-1;pointer-events:none
 /* confetti */
 .cf{position:fixed;z-index:95;width:7px;height:11px;border-radius:2px;pointer-events:none}
 /* onboarding */
-#onb{position:fixed;inset:0;z-index:70;display:grid;place-items:center;padding:16px;background:color-mix(in srgb,var(--bg) 72%,transparent);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);animation:fade .4s both}
+#onb,#lock{position:fixed;inset:0;z-index:70;display:grid;place-items:center;padding:16px;background:color-mix(in srgb,var(--bg) 72%,transparent);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);animation:fade .4s both}
 @keyframes fade{from{opacity:0}}
 .ob{width:min(560px,100%);max-height:calc(100dvh - 32px);overflow:auto;border-radius:28px;padding:26px;background:linear-gradient(165deg,color-mix(in srgb,var(--a1) 14%,var(--bg2)),var(--bg2) 55%);border:1px solid rgba(255,255,255,.1);box-shadow:0 30px 90px -20px rgba(0,0,0,.75),0 0 80px -40px var(--a1)}
 .ob-step{animation:obin .45s cubic-bezier(.2,.8,.2,1) both}
@@ -137,6 +137,8 @@ body::before{content:"";position:fixed;inset:-25%;z-index:-1;pointer-events:none
 .brand{white-space:nowrap}
 @media(max-width:480px){.sync{font-size:0;gap:0}}
 .db .sw{grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}.db .swb{padding:6px;font-size:12px;gap:6px}.db .swb i{height:28px;border-radius:8px}
+#lock{z-index:75}
+#lic-chip{min-height:36px;padding:4px 12px;font-size:13px;font-weight:700;color:var(--a2);border-color:color-mix(in srgb,var(--a1) 45%,var(--line))}
 </style>
 
 </head>
@@ -163,6 +165,7 @@ main{padding:18px max(16px,3vw) 120px;max-width:1240px;width:100%;margin:0 auto}
 </style>
 <header class="top">
  <div class="brand"><span class="logo" data-i="spark"></span><span>2027 planner</span></div>
+ <button type="button" class="chip" id="lic-chip" data-a="lic-open" hidden></button>
  <span id="sync" class="sync" role="status">Connecting</span>
  <button class="btn ghost" id="inst" data-a="install" hidden>Install app</button>
  <button class="ib" data-a="coach" data-i="chat" aria-label="Open your coach"></button>
@@ -480,6 +483,7 @@ legend{color:var(--mute);font-size:14px;font-weight:600;padding:0 6px}
   <p class="co-foot">Coaches are AI, not people, and they run on your Claude usage. Nothing in your plan changes until you tap Yes.</p>
  </div>
 </aside>
+<div id="lock" hidden><div class="ob" role="dialog" aria-modal="true" aria-label="Unlock the app"></div></div>
 <div id="onb" hidden><div class="ob" role="dialog" aria-modal="true" aria-label="Set up your planner"></div></div>
 <dialog id="dlg" aria-label="Edit"><form id="dlgf" method="dialog" novalidate></form></dialog>
 <div id="toast" class="toast" role="status" hidden></div>
@@ -1640,6 +1644,38 @@ function splitDlg(pre){const cur=pre?splitFromPre(pre):[0,1,2,3,4,5,6].map(w=>{c
  openDlg('My workout week',body,f=>{const sp=DAYN.map((_,w)=>{const n=str(f['n'+w],40);if(!n)return null;return {n,ex:String(f['e'+w]||'').split('\n').map(l=>l.trim()).filter(Boolean).slice(0,12).map(l=>{const i=l.lastIndexOf(',');return i>0?{a:l.slice(0,i).trim().slice(0,60),b:l.slice(i+1).trim().slice(0,30)}:{a:l.slice(0,60),b:''}})}});
   const s=strip(S.planner.settings||{});const r=setDoc('planner','settings',Object.assign(s,{split:sp}));toast('Workout week saved.',r)})}
 Object.assign(A,{'split':()=>splitDlg(),'split-pre':b=>splitDlg(b.dataset.p)});
+
+/* ---------- selling: free trial, then a Gumroad license key ---------- */
+const SALE={product:'',buy:'',trialDays:7,maxDevices:5};
+const LICK=LSK+'lic',FSTK=LSK+'first';
+const licGet=()=>{try{return JSON.parse(localStorage.getItem(LICK)||'null')}catch(e){return null}};
+const saleOn=()=>!!SALE.product&&!(window.claude&&window.claude.use);
+function trialLeft(){let f=+lsGet(FSTK);if(!f){f=Date.now();try{localStorage.setItem(FSTK,String(f))}catch(e){}}return Math.max(0,SALE.trialDays-Math.floor((Date.now()-f)/864e5))}
+async function licVerify(key,inc){const b=new URLSearchParams({product_id:SALE.product,license_key:key,increment_uses_count:inc?'true':'false'});
+ const r=await fetch('https://api.gumroad.com/v2/licenses/verify',{method:'POST',headers:{'content-type':'application/x-www-form-urlencoded'},body:b.toString()});
+ let j={};try{j=await r.json()}catch(e){}
+ if(!j.success)return {ok:false,msg:j.message||'That key was not found.'};
+ const p=j.purchase||{};if(p.refunded||p.chargebacked||p.disputed)return {ok:false,msg:'This purchase was refunded, so the key no longer works.'};
+ if(inc&&j.uses>SALE.maxDevices)return {ok:false,msg:'This key is already in use on '+SALE.maxDevices+' devices.'};
+ return {ok:true,email:p.email||''}}
+function licState(){if(!saleOn())return 'off';const l=licGet();if(l&&l.ok)return 'paid';return trialLeft()>0?'trial':'locked'}
+function rLic(){const st=licState(),chip=$('#lic-chip'),lk=$('#lock');
+ if(chip){chip.hidden=st!=='trial';if(st==='trial')chip.textContent='Trial: '+pl(trialLeft(),'day')+' left'}
+ if(lk)lk.hidden=st!=='locked';
+ if(st==='locked'&&lk&&!lk.dataset.r){lk.dataset.r='1';lk.querySelector('.ob').innerHTML='<div class="hero-ic">'+ic('spark')+'</div><h2>Your free week is over.</h2><p class="mute">Everything you added is still here. Enter the license key from your purchase email to keep going. One key works on up to '+SALE.maxDevices+' of your devices.</p><label>License key<input id="lic-k" autocomplete="off" placeholder="XXXXXXXX-XXXXXXXX-XXXXXXXX-XXXXXXXX"></label><p class="mute sm" id="lic-m" style="margin-top:8px"></p><div class="ob-nav">'+(SALE.buy?'<a class="btn ghost" href="'+esc(SALE.buy)+'" target="_blank" rel="noopener">Buy a key</a>':'<span></span>')+'<button type="button" class="btn" data-a="lic-go">Unlock</button></div><p class="dim sm" style="margin-top:12px">Need your data out first? <button type="button" class="lnk" data-a="dl-data" style="min-height:0;padding:0">Download a backup</button>.</p>'}}
+async function licRecheck(){if(!saleOn())return;const l=licGet();if(!l||!l.ok||Date.now()-(l.chk||0)<14*864e5)return;
+ try{const r=await licVerify(l.key,false);if(r.ok){l.chk=Date.now();localStorage.setItem(LICK,JSON.stringify(l))}else if(/refund|not found|disabled/i.test(r.msg)){localStorage.removeItem(LICK);rLic()}}catch(e){}}
+Object.assign(A,{
+ 'lic-go':async b=>{const k=(($('#lic-k')||{}).value||'').trim(),m=$('#lic-m');if(!k){m.textContent='Paste your key first.';return}
+  b.disabled=true;m.textContent='Checking…';
+  try{const r=await licVerify(k,true);if(!r.ok){m.textContent=r.msg;return}
+   localStorage.setItem(LICK,JSON.stringify({ok:true,key:k,email:r.email,at:Date.now(),chk:Date.now()}));rLic();burst(innerWidth/2,innerHeight/2.5,70);toast('Unlocked. Thank you for buying!')}
+  catch(e){m.textContent='Could not reach the license server. Check your internet and try again.'}finally{b.disabled=false}},
+ 'lic-open':()=>{const lk=$('#lock');delete lk.dataset.r;lk.hidden=false;const st=licState();if(st!=='locked'){lk.dataset.r='';rLicForce()}}
+});
+function rLicForce(){const lk=$('#lock');lk.querySelector('.ob').innerHTML='<h2>Unlock the full app</h2><p class="mute">Your trial has '+pl(trialLeft(),'day')+' left. Enter your license key now so it never stops.</p><label>License key<input id="lic-k" autocomplete="off"></label><p class="mute sm" id="lic-m" style="margin-top:8px"></p><div class="ob-nav"><button type="button" class="btn ghost" data-a="lic-close">Later</button>'+(SALE.buy?'<a class="btn ghost" href="'+esc(SALE.buy)+'" target="_blank" rel="noopener">Buy a key</a>':'')+'<button type="button" class="btn" data-a="lic-go">Unlock</button></div>'}
+A['lic-close']=()=>{$('#lock').hidden=true};
+setTimeout(()=>{rLic();licRecheck()},50);setInterval(rLic,3600e3);
 
 /* boot */
 $$('[data-i]').forEach(el=>el.insertAdjacentHTML('afterbegin',ic(el.dataset.i)));
