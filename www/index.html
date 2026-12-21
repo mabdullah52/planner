@@ -790,16 +790,19 @@ const delMap=()=>{try{return JSON.parse(localStorage.getItem(DLK)||'{}')}catch(e
 let SYB=false,SYT=null,SYQ=false;
 function syncSoon(){if(MODE!=='local'||!syCfg())return;clearTimeout(SYT);SYT=setTimeout(syncNow,3000)}
 async function gh(path,opt){const c=syCfg();const r=await fetch('https://api.github.com'+path,Object.assign({},opt,{headers:Object.assign({'accept':'application/vnd.github+json','authorization':'Bearer '+c.token,'x-github-api-version':'2022-11-28'},(opt&&opt.headers)||{})}));if(!r.ok){let m='';try{m=(await r.json()).message}catch(e){}throw new Error('GitHub '+r.status+(m?': '+m:''))}return r.json()}
-function localBundle(){const o={v:1,cols:{},del:delMap()};COLS.forEach(c=>{o.cols[c]={};Object.keys(S[c]).forEach(id=>o.cols[c][id]=strip(S[c][id]))});return o}
+function localBundle(){const o={v:1,cols:{},del:delMap(),lic:(typeof licGet==='function'?licGet():null)};COLS.forEach(c=>{o.cols[c]={};Object.keys(S[c]).forEach(id=>o.cols[c][id]=strip(S[c][id]))});return o}
 function mergeB(a,b){const out={v:1,cols:{},del:Object.assign({},a.del||{})};Object.entries(b.del||{}).forEach(([k,t])=>{if(!out.del[k]||out.del[k]<t)out.del[k]=t});
  COLS.forEach(c=>{const A=(a.cols||{})[c]||{},B=(b.cols||{})[c]||{},R={};new Set([...Object.keys(A),...Object.keys(B)]).forEach(id=>{const x=A[id],y=B[id];let w=!x?y:!y?x:((y._t||0)>(x._t||0)?y:x);const dt=out.del[c+'/'+id];if(w&&dt&&dt>=(w._t||0))w=null;if(w)R[id]=w});out.cols[c]=R});
- const cut=Date.now()-90*864e5;Object.keys(out.del).forEach(k=>{if(out.del[k]<cut)delete out.del[k]});return out}
+ const cut=Date.now()-90*864e5;Object.keys(out.del).forEach(k=>{if(out.del[k]<cut)delete out.del[k]});
+ const al=a.lic,bl=b.lic;out.lic=(al&&al.ok)?((bl&&bl.ok)?((bl.at||0)>(al.at||0)?bl:al):al):((bl&&bl.ok)?bl:null);
+ return out}
 async function syncNow(){const c=syCfg();if(!c||!c.token||MODE!=='local')return;if(SYB){SYQ=true;return}SYB=true;setSync('saving');
  try{let remote={v:1,cols:{},del:{}};
   if(c.gist){const g=await gh('/gists/'+encodeURIComponent(c.gist));const f=(g.files||{})['planner.json'];if(f){let txt=f.content;if(f.truncated&&f.raw_url)txt=await (await fetch(f.raw_url)).text();try{remote=JSON.parse(txt)}catch(e){}}}
   const m=mergeB(localBundle(),remote);
   COLS.forEach(col=>{S[col]={};Object.keys(m.cols[col]).forEach(id=>S[col][id]=Object.assign({},m.cols[col][id],{id}));saveLocal(col)});
   try{localStorage.setItem(DLK,JSON.stringify(m.del))}catch(e){}
+  if(m.lic&&m.lic.ok){const cur=(typeof licGet==='function'?licGet():null);if(!cur||!cur.ok||cur.key!==m.lic.key){try{localStorage.setItem(LICK,JSON.stringify(m.lic))}catch(e){}if(typeof rLic==='function')rLic()}}
   const body=JSON.stringify(m);
   if(!c.gist){const g=await gh('/gists',{method:'POST',body:JSON.stringify({description:'2027 planner sync (private)',public:false,files:{'planner.json':{content:body}}})});c.gist=g.id;localStorage.setItem(SYK,JSON.stringify(c))}
   else if(body!==JSON.stringify(remote))await gh('/gists/'+encodeURIComponent(c.gist),{method:'PATCH',body:JSON.stringify({files:{'planner.json':{content:body}}})});
