@@ -40,14 +40,14 @@ jobs:
       - run: npx capacitor-assets generate --android --iconBackgroundColor '#0c0c0d' --splashBackgroundColor '#0c0c0d' || echo "icon step skipped"
       - run: npx cap sync android
       - run: cd android && chmod +x gradlew && ./gradlew assembleDebug --no-daemon
-      - run: cp android/app/build/outputs/apk/debug/app-debug.apk 2027-planner.apk
+      - run: cp android/app/build/outputs/apk/debug/app-debug.apk niyyah.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: 2027-planner-apk
-          path: 2027-planner.apk
+          name: niyyah-apk
+          path: niyyah.apk
       - name: Put the APK on the "latest" release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release view latest >/dev/null 2>&1 || gh release create latest --title "2027 Planner for Android" --notes "Download 2027-planner.apk on your phone and open it to install."
-          gh release upload latest 2027-planner.apk --clobber
+          gh release view latest >/dev/null 2>&1 || gh release create latest --title "Niyyah for Android" --notes "Download niyyah.apk on your phone and open it to install."
+          gh release upload latest niyyah.apk --clobber
