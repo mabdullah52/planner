@@ -573,6 +573,8 @@ const CATS={study:{n:'Study',c:'var(--k-study)'},career:{n:'Career',c:'var(--k-c
 const cc=c=>(CATS[c]||CATS.other).c;
 const HABITS=[{k:'read',n:'Novel',i:'book',c:'var(--k-me)'},{k:'chess',n:'Chess',i:'knight',c:'var(--k-research)'},{k:'ted',n:'TED talk',i:'play',c:'var(--k-family)'},{k:'journal',n:'Journal',i:'pen',c:'var(--k-prayer)'},{k:'tv',n:'Episodes',i:'tv',c:'var(--k-rest)'},{k:'dsa',n:'1 coding problem',i:'brief',c:'var(--k-study)'},{k:'eng',n:'10 English words',i:'book',c:'var(--k-career)'},{k:'noscroll',n:'No social media till Zuhr',i:'eye',c:'var(--k-body)'}];
 const PRAY=[['fajr','Fajr'],['zuhr','Zuhr'],['asr','Asr'],['maghrib','Maghrib'],['isha','Isha']];
+const QK=[['fajr','Fajr'],['zuhr','Zuhr'],['asr','Asr'],['maghrib','Maghrib'],['isha','Isha'],['fast','Fast']];
+const qada=()=>Object.assign({fajr:0,zuhr:0,asr:0,maghrib:0,isha:0,fast:0},S.planner.qada||{});
 const MOODS=[['sun','Clear'],['cloud','Cloudy'],['rain','Heavy'],['storm','Stormy']];
 const LISTS=[['groceries','Groceries'],['ideas','Ideas'],['books','Books'],['shows','Shows'],['try','Things to try']];
 const DLS={applying:'Applying',submitted:'Submitted',interview:'Interview',offer:'Offer',rejected:'Not this time',dropped:'Dropped'};
@@ -687,6 +689,24 @@ const AYAH=[
 {s:16,a:90,ref:"Surah an-Nahl 16:90",en:"Allah commands justice, excellence, and giving to relatives, and forbids indecency, wrongdoing and oppression.",note:"One verse, often called the most complete command in the Qur'an on how to treat people. Measure today's interactions against it."},
 {s:39,a:10,ref:"Surah az-Zumar 39:10",en:"Indeed, the patient will be given their reward without measure.",note:"No cap on this one. Whatever you're patiently working through right now is being counted, even the parts no one else sees."}
 ];
+const ASMA=[
+{n:"Ar-Rahman",ar:"الرحمن",en:"The Most Merciful",note:"His mercy reaches every creature, believer or not. Ask Him for it freely today."},
+{n:"Ar-Rahim",ar:"الرحيم",en:"The Especially Merciful",note:"This mercy is for those who turn to Him. Turning back today counts, however late."},
+{n:"Al-Malik",ar:"الملك",en:"The King",note:"Nothing you're worried about today is outside His control, even the part that feels stuck."},
+{n:"Al-Quddus",ar:"القدوس",en:"The Most Holy, free of every flaw",note:"Perfection belongs to Him alone. That's permission to stop demanding it from yourself or anyone else."},
+{n:"As-Salam",ar:"السلام",en:"The Source of Peace",note:"If your mind is loud today, this is the Name to repeat slowly until it settles."},
+{n:"Al-Mu'min",ar:"المؤمن",en:"The Giver of Faith and Security",note:"Security doesn't come from having everything sorted. It comes from Him, even mid-chaos."},
+{n:"Al-'Aziz",ar:"العزيز",en:"The Mighty, the Unmatched",note:"Whoever or whatever intimidates you today answers to Him. Keep that in view."},
+{n:"Al-Ghaffar",ar:"الغفار",en:"The Repeatedly Forgiving",note:"Repeatedly is the key word. One slip this week isn't the end of your record."},
+{n:"Ar-Razzaq",ar:"الرزاق",en:"The Provider",note:"Your rizq for today is already decided. Do the work; let go of the anxiety about the outcome."},
+{n:"Al-Hakim",ar:"الحكيم",en:"The All-Wise",note:"Whatever hasn't made sense this week, there's wisdom in it even where you can't see it yet."},
+{n:"Al-'Adl",ar:"العدل",en:"The Perfectly Just",note:"Whatever feels unfair right now will be set right, even if not today and not by you."},
+{n:"Al-Latif",ar:"اللطيف",en:"The Subtle, the Most Gentle",note:"Look for the small, quiet help that showed up today without you asking directly for it."},
+{n:"Ash-Shakur",ar:"الشكور",en:"The Most Appreciative",note:"He notices the small good deed nobody else saw you do. Don't discount it yourself either."},
+{n:"Al-Wadud",ar:"الودود",en:"The Most Loving",note:"Loved isn't something you have to earn perfectly first. Come as you are today."},
+{n:"Al-Ghani",ar:"الغني",en:"The Self-Sufficient, who needs nothing",note:"He doesn't need your worship, your sadaqah, your deeds, you do. Let that keep you humble, not guilty."},
+{n:"As-Sabur",ar:"الصبور",en:"The Most Patient",note:"If you're frustrated with how slow your own progress is, remember how patient He is with you."}
+];
 const AZK={m:[
 {n:1,ar:"",tr:"Ayat al-Kursi",en:"Recite Ayat al-Kursi, Surah al-Baqarah 2:255."},
 {n:3,ar:"",tr:"Surah al-Ikhlas, al-Falaq and an-Nas",en:"Recite each of the last three surahs three times."},
@@ -721,7 +741,7 @@ function prayT(p,k){const s=ST(),v=(s.prayers||{})[p];if(s.deen===false)return '
 const qGoal=k=>{const s=ST();return phase(k)==='exam'?(+s.quranGoalExam||2):(+s.quranGoal||4)};
 function deenFor(k){const w=wd(k);return DEEN.filter(x=>(!x.fri||w===4)&&(!x.mt||w===0||w===3))}
 function scoreItems(k){const d=day(k),h=d.habits||{},s=ST(),ph=phase(k),L=[];
- PRAY.forEach(([p,n])=>{if(prayT(p,k))L.push([n,!!(d.prayers||{})[p]])});
+ if(!d.exempt)PRAY.forEach(([p,n])=>{if(prayT(p,k))L.push([n,!!(d.prayers||{})[p]])});
  if(s.deen!==false)deenFor(k).filter(x=>!x.opt).forEach(x=>L.push([x.n,x.k==='quran'?(+d.quran||0)>=qGoal(k):!!h[x.k]]));
  L.push(['Water',(+d.water||0)>=(+s.waterGoal||8)],['Workout',!!(d.workout||{}).done]);
  const sl=d.sleep||{},tb=sleepTarget(addD(k,-1)).bed;L.push(['Slept on time',!!(sl.bed&&tb&&adj(tm(sl.bed))<=adj(tm(tb))+15)]);
@@ -982,21 +1002,24 @@ function rToday(){
 function hij(k){if(ST().deen===false)return '';try{return '<p class="dim sm" style="margin-top:4px">'+new Intl.DateTimeFormat('en-u-ca-islamic-umalqura',{day:'numeric',month:'long',year:'numeric'}).format(pd(k))+' (approximate)</p>'}catch(e){return ''}}
 function scoreHtml(k){const p=scorePct(k),ws=weekStart(k);const q=[...Array(7)].map((_,i)=>{const x=addD(ws,i);return '<i title="'+fD(x)+'" style="--a:'+(x<=k&&S.days[x]?scorePct(x)/100:0)+'"></i>'}).join('');
  return '<button type="button" class="score" data-a="score" style="background:none;border:0;color:inherit;text-align:left;padding:0" aria-label="Today\'s score '+p+'%, see what is left"><span class="ring" style="--p:'+p+'"><b>'+p+'%</b></span><span><b>Today\'s score</b><br><span class="dim sm">'+(p>=80?'A top-1% day':'80% makes a top-1% day')+'</span><span class="wkq" aria-hidden="true">'+q+'</span></span></button>'}
-function rDeen(k){if(ST().deen===false){$('#t-deen').innerHTML='';return}const d=day(k),hb=d.habits||{},w=wd(k),hd=HADITH[dayIdx(k,HADITH.length)],wy=WAYS[dayIdx(k,WAYS.length)],qt=QUOTES[(dayIdx(k,QUOTES.length)+5)%QUOTES.length],ay=AYAH[dayIdx(k,AYAH.length)];
+function rDeen(k){if(ST().deen===false){$('#t-deen').innerHTML='';return}const d=day(k),hb=d.habits||{},w=wd(k),hd=HADITH[dayIdx(k,HADITH.length)],wy=WAYS[dayIdx(k,WAYS.length)],qt=QUOTES[(dayIdx(k,QUOTES.length)+5)%QUOTES.length],ay=AYAH[dayIdx(k,AYAH.length)],am=ASMA[dayIdx(k,ASMA.length)],q=qada(),qOwed=QK.filter(([kk])=>q[kk]>0);
  const pages=+d.quran||0,g=qGoal(k);let tot=0;Object.values(S.days).forEach(x=>tot+=+x.quran||0);const kh=Math.floor(tot/604),rem=tot%604;
  const pills=deenFor(k).filter(x=>x.k!=='quran').map(x=>{const on=!!hb[x.k];return '<button type="button" class="pill'+(on?' on':'')+'" style="--c:var(--a1)" data-a="'+(x.dz?'azkar':x.cnt?'tasbih':'deen')+'" data-k="'+x.k+'"'+(x.dz?' data-z="'+x.dz+'"':'')+' aria-pressed="'+on+'">'+(on?ic('check'):'')+'<span>'+esc(x.n)+'</span>'+(x.opt?'<span class="dim sm">extra</span>':'')+'</button>'}).join('');
  const tip=w===6||w===2?'<p class="mute sm" style="margin-top:8px">Tomorrow is '+(w===6?'Monday':'Thursday')+', a Sunnah fasting day. Fast if your exams and gym allow it.</p>':w===4?'<p class="mute sm" style="margin-top:8px">It\'s Friday: Surah al-Kahf, lots of salawat, and Jumu\'ah.</p>':'';
  $('#t-deen').innerHTML='<div class="card"><div class="ch"><h2>'+ic('book')+' Deen</h2><button type="button" class="lnk" data-a="coach" data-c="deen">'+ic('spark')+' Deen coach</button></div>'
- +'<div class="dsec"><b class="l">Ayah of the day</b><p class="mute sm">'+esc(ay.ref)+'</p><blockquote class="hq" style="margin-top:6px">'+esc(ay.en)+' <span class="dim sm">(meaning)</span></blockquote><p class="dim sm">'+esc(ay.note)+'</p><div class="row" style="margin-top:6px"><audio controls preload="none" style="height:36px;max-width:220px" src="https://everyayah.com/data/Alafasy_128kbps/'+String(ay.s).padStart(3,'0')+String(ay.a).padStart(3,'0')+'.mp3"></audio><a class="lnk" href="https://quran.com/'+ay.s+'/'+ay.a+'" target="_blank" rel="noopener">Read in Arabic</a></div></div>'
+ +'<div class="dsec"><b class="l">Ayah of the day</b><p class="mute sm">'+esc(ay.ref)+'</p><blockquote class="hq" style="margin-top:6px">'+esc(ay.en)+' <span class="dim sm">(meaning)</span></blockquote><p class="dim sm">'+esc(ay.note)+'</p><div class="row" style="margin-top:6px"><audio controls preload="none" style="height:36px;max-width:220px" src="https://everyayah.com/data/Alafasy_128kbps/'+String(ay.s).padStart(3,'0')+String(ay.a).padStart(3,'0')+'.mp3"></audio><a class="lnk" href="https://quran.com/'+ay.s+'/'+ay.a+'" target="_blank" rel="noopener">Read in Arabic</a></div>'
+ +'<p class="dim sm" style="margin-top:10px"><b style="color:var(--acc)">'+esc(am.n)+'</b> <span lang="ar">'+am.ar+'</span> — '+esc(am.en)+'. '+esc(am.note)+'</p></div>'
  +'<b class="sm mute">Hadith of the day</b><blockquote class="hq" style="margin-top:6px">'+esc(hd[0])+'</blockquote><p class="dim sm">'+esc(hd[1])+'. Meaning in plain English.</p>'
  +'<div class="dsec"><b class="l">Today\'s Sunnah</b><p>'+esc(wy)+'</p></div>'
  +'<div class="dsec"><b class="l">Push for today</b><p style="font-family:var(--d);font-size:20px;line-height:1.3">'+esc(qt[0])+'</p><p class="dim sm">'+esc(qt[1])+'</p></div>'
  +'<div class="dsec"><b class="l">Quran today, goal '+g+' pages</b><div class="qc"><button type="button" class="ib" data-a="quran" data-v="-1" aria-label="One page less">−</button><span class="big2">'+pages+'</span><button type="button" class="ib" data-a="quran" data-v="1" aria-label="One page more">'+ic('plus')+'</button><span class="mute sm">'+(pages>=g?'Goal done today.':'pages read')+'<br>Khatam '+(kh+1)+': '+rem+' of 604 pages ('+Math.round(rem/6.04)+'%)</span></div><a class="lnk" href="https://quran.com" target="_blank" rel="noopener">Open quran.com with translation</a></div>'
- +'<div class="dsec"><b class="l">Today\'s checklist</b><div class="pills">'+pills+'</div>'+tip+'</div></div>'}
+ +'<div class="dsec"><b class="l">Today\'s checklist</b><div class="pills">'+pills+'</div>'+tip+'<button type="button" class="pill'+(d.exempt?' on':'')+'" style="--c:var(--a1);margin-top:10px" data-a="exempt-tog" aria-pressed="'+!!d.exempt+'">'+(d.exempt?ic('check'):'')+'<span>Exempt today from prayers (travel, illness, or another valid reason)</span></button></div>'
+ +'<div class="dsec"><b class="l">Qada owed</b>'+(qOwed.length?'<div class="pills">'+qOwed.map(([kk,n])=>'<button type="button" class="pill" style="--c:var(--a1)" data-a="qada" data-k="'+kk+'" data-v="-1">'+esc(n)+' ×'+q[kk]+'</button>').join('')+'</div>':'<p class="mute sm">None owed that you\'ve logged. Nice.</p>')+'<button type="button" class="lnk" style="margin-top:6px" data-a="qada-set">'+ic('plus')+' Set or update qada counts</button></div></div>'}
 let AZC={};
 function azkarDlg(z){const L=AZK[z];AZC={};openDlg(z==='m'?'Morning azkar':'Evening azkar','<p class="mute sm">'+(z==='m'?'Best after Fajr until sunrise.':'Best after Asr until Maghrib.')+' Tap the counter each time you say it. Wording from Hisn al-Muslim; meanings are plain English.</p>'+L.map((x,i)=>'<div class="az" id="az'+i+'">'+(x.ar?'<p class="ar" lang="ar">'+x.ar+'</p>':'')+'<b>'+esc(x.tr)+'</b><p class="mute">'+esc(x.en)+'</p><button type="button" class="btn ghost zc" data-a="zc" data-i="'+i+'" data-n="'+x.n+'">0 / '+x.n+'</button></div>').join(''),null,'<button type="button" class="btn" data-a="az-done" data-z="'+z+'">'+ic('check')+' Mark '+(z==='m'?'morning':'evening')+' azkar done</button>',true)}
 let TSB={k:'',n:0};
 function tasbihDlg(k){const x=DEEN.find(y=>y.k===k);TSB={k,n:0,t:x.cnt};openDlg(x.n,'<p class="mute sm" style="text-align:center">'+(k==='salawat'?'Allahumma salli \'ala Muhammad':'Astaghfirullaha wa atubu ilayh')+'. Tap the circle each time.</p><button type="button" class="tsb" data-a="tsb" id="tsb">0</button><p class="dim sm" style="text-align:center">Goal: '+x.cnt+'</p>',null,'<button type="button" class="btn" data-a="tsb-done">'+ic('check')+' Mark done</button>',true)}
+function qadaDlg(){const q=qada();openDlg('Qada owed','<p class="dim sm">How many you still owe to make up. Set them once, then tap down as you pray or fast them.</p><div class="two">'+QK.map(([k,n])=>'<label>'+n+'<input type="number" name="q_'+k+'" min="0" max="999" value="'+(+q[k]||0)+'"></label>').join('')+'</div>',f=>{const nv={};QK.forEach(([k])=>nv[k]=Math.max(0,Math.round(+f['q_'+k])||0));const r=setDoc('planner','qada',nv);toast('Qada updated.',r)})}
 const BOOK=()=>S.planner.book?strip(S.planner.book):null;
 function rBook(k){const b=BOOK(),r=(day(k).reading)||null;
  if(!b||!b.title){$('#t-book').innerHTML='<div class="card"><div class="ch"><h2>'+ic('book')+' Reading</h2></div><p class="mute">Add the novel you are reading. Log your pages each day and Claude will quiz you on them so you know you understood.</p><div class="row" style="margin-top:10px"><button type="button" class="btn" data-a="book-set">'+ic('plus')+' Add my novel</button></div></div>';return}
@@ -1478,6 +1501,9 @@ const A={
  tsb:b=>{TSB.n++;b.textContent=TSB.n;if(TSB.n===TSB.t){b.style.background='#ececec';b.style.color='#111'}},
  'tsb-done':()=>{const r=setDay(todayK(),['habits',TSB.k],true);DLG.close();toast('Done. '+TSB.n+' counted.',r)},
  quran:b=>{const k=todayK(),v=Math.max(0,(+day(k).quran||0)+(+b.dataset.v));const recs=[setDay(k,['quran'],v)];const on=v>=qGoal(k);if(on!==!!(day(k).habits||{}).quran)recs.push(setDay(k,['habits','quran'],on||undefined));setTimeout(()=>checkMedals(true),300)},
+ qada:b=>{const q=qada(),kk=b.dataset.k;q[kk]=Math.max(0,(+q[kk]||0)+(+b.dataset.v));setDoc('planner','qada',q)},
+ 'qada-set':()=>qadaDlg(),
+ 'exempt-tog':()=>{const k=todayK();setDay(k,['exempt'],!day(k).exempt||undefined);setTimeout(()=>checkMedals(true),300)},
  coach:b=>{$('#more').hidden=true;openCoach(b.dataset.c||coachId)},'coach-close':()=>{$('#coach').hidden=true;if(DICT&&DICT.active())DICT.stop().catch(()=>{})},
  'co-pick':b=>openCoach(b.dataset.c),'co-q':b=>{coachSend(b.dataset.t)},'co-yes':b=>coDecide(+b.dataset.m,+b.dataset.p,true),'co-no':b=>coDecide(+b.dataset.m,+b.dataset.p,false),'co-stop':()=>coCtl&&coCtl.abort(),
  settings:()=>openSettings(),more:()=>{$('#more').hidden=!$('#more').hidden},
