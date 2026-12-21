@@ -835,7 +835,7 @@ function blocksFor(k){
  if(t.wake)out.push({id:'wake',s:t.wake,t:'Wake up, glass of water',c:'rest',k:'wake'});
  const P=R&&R[ph]?R[ph]:{},wm=adj(tm(t.wake)),bm0=adj(tm(t.bed));
  (P.blocks||[]).forEach(b=>{if(b.d&&!b.d.includes(w))return;const m=adj(tm(b.s));if(m==null||(wm!=null&&m<wm)||(bm0!=null&&m>=bm0-30))return;out.push(Object.assign({},b))});
- if(P.gym){const sp=SPLIT[w],st=adj(tm(t.wake))+(+P.gym.after||15),len=+P.gym.mins||75;
+ if(P.gym){const sp=SPL(w),st=adj(tm(t.wake))+(+P.gym.after||15),len=+P.gym.mins||75;
   out.push({id:'gym',s:hm(st),e:hm(st+(sp?len:40)),t:sp?'Gym: '+sp.n+' day'+(ph==='exam'?', exam-week version':''):'Rest day: 30-minute walk and a stretch',c:'body',k:'gym'})}
  PRAY.forEach(([pk,pn])=>{const v=prayT(pk,k);if(v)out.push({id:'p-'+pk,s:v,t:pn+(pk==='fajr'&&!isT((s.prayers||{}).fajr)?' (set an alarm)':''),c:'prayer',k:'prayer',pk})});
  const fj=prayT('fajr',k),as=prayT('asr',k);
@@ -1041,7 +1041,7 @@ function rW(k){const d=day(k),s=ST(),g=+s.waterGoal||8,v=+d.water||0,ph=phase(k)
  const nx=real?pr.map(([p,n])=>({p,n,m:tm(PT[p])})).find(x=>x.m>cm&&!(d.prayers||{})[x.p]):null;
  const prayers=pr.length?'<div class="card w wide" style="--c:var(--mint)"><div class="ch"><h3>'+ic('clock')+' Prayers</h3><span class="mute sm">'+(nx?'Next: '+nx.n+' at '+fTs(PT[nx.p])+', in '+(nx.m-cm>=60?Math.floor((nx.m-cm)/60)+' h ':'')+((nx.m-cm)%60?(nx.m-cm)%60+' min':''):Object.values(d.prayers||{}).filter(Boolean).length+' of '+pr.length+' ticked')+'</span></div><div class="pills">'+pr.map(([p,n])=>{const on=!!(d.prayers||{})[p];return '<button type="button" class="pill'+(on?' on':'')+'" style="--c:var(--mint)" data-a="pray" data-p="'+p+'" aria-pressed="'+on+'">'+(on?ic('check'):ic('clock'))+'<span>'+n+'</span><span class="dim sm">'+fTs(PT[p])+'</span></button>'}).join('')+'<button type="button" class="lnk" data-a="settings">Edit times</button></div></div>':'';
  let wo;const won=!!(d.workout||{}).done;
- {const sp=SPLIT[w],wk=gymWeek(k);wo='<div class="card w wide" style="--c:var(--org)"><div class="ch"><h3>'+ic('dumb')+' '+(sp?sp.n+' day':'Rest day')+'</h3><span class="mute sm">'+(sp?(ph==='exam'?'Exam week: 45 minutes':'Week '+wk+' of 4, morning gym'):'30-minute walk and a 10-minute stretch')+'</span></div>'+(sp?'<ul class="ex">'+(ph==='exam'?sp.ex.slice(0,3):sp.ex).map(e=>'<li><span>'+esc(e[0])+'</span><span class="mute">'+esc(e[1])+'</span></li>').join('')+'</ul><p class="mute sm">'+esc(ph==='exam'?'Exam weeks: the first three lifts only, then home to study.':WKNOTE[wk-1])+' Stop any exercise that hurts.</p>':'')+slider(won)+'<div class="row"><button type="button" class="btn ghost" data-a="mv" data-id="gym">'+ic('clock')+' '+(((d.plan||{}).pin||{}).gym?'Gym at '+fTs(d.plan.pin.gym.s)+', change':'Move gym to another time')+'</button></div><button type="button" class="lnk" data-a="coach" data-c="fit">'+ic('spark')+' Fitness coach</button></div>'}
+ {const sp=SPL(w),wk=gymWeek(k);wo='<div class="card w wide" style="--c:var(--org)"><div class="ch"><h3>'+ic('dumb')+' '+(sp?sp.n+' day':'Rest day')+'</h3><span class="mute sm">'+(sp?(ph==='exam'?'Exam week: 45 minutes':'Week '+wk+' of 4, morning gym'):'30-minute walk and a 10-minute stretch')+'</span></div>'+(sp?'<ul class="ex">'+(ph==='exam'?sp.ex.slice(0,3):sp.ex).map(e=>'<li><span>'+esc(e[0])+'</span><span class="mute">'+esc(e[1])+'</span></li>').join('')+'</ul><p class="mute sm">'+esc(ph==='exam'?'Exam weeks: the first three lifts only, then home to study.':WKNOTE[wk-1])+' Stop any exercise that hurts.</p>':'')+slider(won)+'<div class="row"><button type="button" class="btn ghost" data-a="mv" data-id="gym">'+ic('clock')+' '+(((d.plan||{}).pin||{}).gym?'Gym at '+fTs(d.plan.pin.gym.s)+', change':'Move gym to another time')+'</button><button type="button" class="btn ghost" data-a="split">'+ic('edit')+' Edit my week</button></div><button type="button" class="lnk" data-a="coach" data-c="fit">'+ic('spark')+' Fitness coach</button></div>'}
 
  const hb='<div class="card w wide" style="--c:var(--pink)"><div class="ch"><h3>'+ic('heart')+' Your habits</h3><span class="mute sm">'+(ph==='exam'?'Exam season: 3 chess puzzles, 20 minutes of reading, one episode. Coding and English start after finals.':'This week, out of 7')+'</span></div><div class="pills">'+HABITS.map(x=>{const on=!!(d.habits||{})[x.k];return '<button type="button" class="pill'+(on?' on':'')+'" style="--c:'+x.c+'" data-a="habit" data-h="'+x.k+'" aria-pressed="'+on+'">'+ic(x.i)+'<span>'+x.n+'</span><span class="dim sm">'+weekCount(k,x.k)+'/7</span></button>'}).join('')+'</div></div>';
  $('#t-w').innerHTML='<div class="wg">'+water+sleep+prayers+wo+hb+'</div>'}
@@ -1554,12 +1554,12 @@ function getGeo(cb){if(!navigator.geolocation){toast('Location is not available 
 function lookHtml(s){const cur=THP||s.theme||'aurora',has=s.lat!=null&&s.lat!=='';
  return '<h3>You and your look</h3><label>Your name<input name="name" maxlength="40" value="'+esc(s.name||'')+'" placeholder="What the coach calls you"></label><input type="hidden" name="theme" value="'+esc(cur)+'"><div class="sw">'+THM.map(t=>'<button type="button" class="swb'+(t[0]===cur?' on':'')+'" data-a="theme" data-t="'+t[0]+'"><i style="background:linear-gradient(135deg,'+t[2]+','+t[3]+')"></i>'+t[1]+'</button>').join('')+'</div>'
  +'<label class="cbx"><input type="checkbox" name="deen"'+(s.deen===false?'':' checked')+'> Show prayer times, Quran, azkar and the Deen card</label>'
- +'<input type="hidden" name="lat" value="'+esc(has?s.lat:'')+'"><input type="hidden" name="lng" value="'+esc(has?s.lng:'')+'"><div class="row"><button type="button" class="btn ghost" data-a="geo-set">Fill prayer times from my location</button><span class="dim sm" id="geo-l">'+(has?'Location saved for the automatic Fajr time.':'')+'</span></div>'}
+ +'<input type="hidden" name="lat" value="'+esc(has?s.lat:'')+'"><input type="hidden" name="lng" value="'+esc(has?s.lng:'')+'"><div class="row"><button type="button" class="btn ghost" data-a="geo-set">Fill prayer times from my location</button><span class="dim sm" id="geo-l">'+(has?'Location saved for the automatic Fajr time.':'')+'</span></div><h3>Workouts</h3><p class="dim sm">Save your other settings first: this opens a separate editor.</p><div class="row"><button type="button" class="btn ghost" data-a="split">'+ic('dumb')+' Edit my workout week</button></div>'}
 /* first-run setup */
 let ONB={shown:false};
 const OBN=6;
 function showOnb(auto){if(auto&&(ONB.shown||!allConf()))return;
- ONB={shown:true,st:0,name:'',kind:'study',wake:'06:30',bed:'23:00',gym:'morning',gm:'60',deen:true,pr:{fajr:'',zuhr:'',asr:'',maghrib:'',isha:''},lat:'',lng:'',theme:lsGet(LSK+'theme')||'aurora'};
+ ONB={shown:true,st:0,split:'ppl',name:'',kind:'study',wake:'06:30',bed:'23:00',gym:'morning',gm:'60',deen:true,pr:{fajr:'',zuhr:'',asr:'',maghrib:'',isha:''},lat:'',lng:'',theme:lsGet(LSK+'theme')||'aurora'};
  $('#onb').hidden=false;rOnb()}
 function obRead(){$$('#onb [name]').forEach(i=>{const n=i.name;if(n.startsWith('p_'))ONB.pr[n.slice(2)]=i.value;else if(i.type==='checkbox')ONB[n]=i.checked;else ONB[n]=i.value})}
 function obOpt(f,v,ic2,lab,sub){return '<button type="button" class="opt'+(String(ONB[f])===String(v)?' on':'')+'" data-a="ob-opt" data-f="'+f+'" data-v="'+v+'">'+ic(ic2)+'<span>'+lab+(sub?'<br><span class="dim sm" style="font-weight:500">'+sub+'</span>':'')+'</span></button>'}
@@ -1568,7 +1568,7 @@ function rOnb(){const O=ONB,s=O.st;let h='';
   +'<div class="ob-nav"><button type="button" class="btn ghost" data-a="restore">I have a backup</button><button type="button" class="btn" data-a="ob-next">Set it up, about a minute</button></div>'+(MODE==='local'?'<p class="dim sm" style="margin-top:12px">Using it on another device already? <button type="button" class="lnk" data-a="ob-sync" style="min-height:0;padding:0">Turn on sync</button> instead.</p>':'');
  else if(s===1)h='<h2>First, who\'s planning?</h2><label>Your first name<input name="name" maxlength="40" value="'+esc(O.name)+'" placeholder="e.g. Sara" autocomplete="given-name"></label><p class="mute" style="margin-top:16px">What fills most of your day?</p><div class="opts">'+obOpt('kind','study','grad','Study','Classes and exams')+obOpt('kind','work','brief','Work','A job or a business')+obOpt('kind','both','people','Both','Studying and working')+'</div>';
  else if(s===2)h='<h2>Your sleep.</h2><p class="mute">The day is built between these two times. You can change them any time.</p><div class="two"><label>Wake up at<input type="time" name="wake" value="'+esc(O.wake)+'"></label><label>Lights out at<input type="time" name="bed" value="'+esc(O.bed)+'"></label></div>';
- else if(s===3)h='<h2>Moving your body.</h2><p class="mute">When do you want to train?</p><div class="opts">'+obOpt('gym','morning','sun','Mornings','Right after waking')+obOpt('gym','evening','moon','Evenings','Around 5 pm')+obOpt('gym','none','x','Not now','A short walk instead')+'</div>'+(O.gym!=='none'?'<p class="mute" style="margin-top:16px">How long?</p><div class="opts">'+obOpt('gm','30','clock','30 minutes')+obOpt('gm','45','clock','45 minutes')+obOpt('gm','60','clock','60 minutes')+obOpt('gm','75','clock','75 minutes')+'</div>':'');
+ else if(s===3)h='<h2>Moving your body.</h2><p class="mute">When do you want to train?</p><div class="opts">'+obOpt('gym','morning','sun','Mornings','Right after waking')+obOpt('gym','evening','moon','Evenings','Around 5 pm')+obOpt('gym','none','x','Not now','A short walk instead')+'</div>'+(O.gym!=='none'?'<p class="mute" style="margin-top:16px">How long?</p><div class="opts">'+obOpt('gm','30','clock','30 minutes')+obOpt('gm','45','clock','45 minutes')+obOpt('gm','60','clock','60 minutes')+obOpt('gm','75','clock','75 minutes')+'</div><p class="mute" style="margin-top:16px">Your split. You can edit every day later.</p><div class="opts">'+Object.entries(GPRE).map(([k,v])=>obOpt('split',k,'dumb',v.n)).join('')+'</div>':'');
  else if(s===4)h='<h2>Prayer and faith.</h2><p class="mute">Add the five prayers to your timeline, with a Quran tracker, morning and evening azkar and a daily hadith.</p><div class="opts">'+obOpt('deen',true,'check','Yes, add them')+obOpt('deen',false,'x','No, skip this')+'</div>'
   +(O.deen?'<div class="row" style="margin-top:14px"><button type="button" class="btn ghost" data-a="ob-geo">'+ic('clock')+' Fill times from my location</button></div><div class="two">'+PRAY.map(([k,n])=>'<label>'+n+'<input type="time" name="p_'+k+'" value="'+esc(O.pr[k]||'')+'"></label>').join('')+'</div><p class="dim sm" style="margin-top:8px">Use your mosque\'s times if they differ. Leave any box empty to skip it.</p>':'');
  else if(s===5)h='<h2>Pick your colours.</h2><p class="mute">Tap one to preview it. You can switch in Settings later.</p><div class="sw">'+THM.map(t=>'<button type="button" class="swb'+(t[0]===O.theme?' on':'')+'" data-a="theme" data-t="'+t[0]+'"><i style="background:linear-gradient(135deg,'+t[2]+','+t[3]+')"></i>'+t[1]+'</button>').join('')+'</div>';
@@ -1598,7 +1598,7 @@ function obFinish(){obRead();const O=ONB,k=todayK(),W=tm(O.wake)??390,B=adj(tm(O
  const nm=str(O.name,40),kd={study:'a student',work:'working',both:'studying and working'}[O.kind]||'';
  const st={name:nm,kind:O.kind,theme:O.theme,deen:!!O.deen,waterGoal:8,prayers:pr,fajrAuto:!!(O.deen&&O.lat!==''),examStart:'',mainExamEnd:'',lastExam:'',ladder:[],bedFinal:normT(O.bed),wakeFinal:normT(O.wake),skillsStart:k,quranGoal:2,quranGoalExam:2,
   about:(nm?nm+' is ':'The user is ')+kd+'. Wants to wake at '+fTs(O.wake)+' and be asleep by '+fTs(O.bed)+(O.gym!=='none'?', and train in the '+O.gym+' for '+gm+' minutes':'')+'. Prefers small, realistic steps.'};
- if(O.lat!==''){st.lat=+O.lat;st.lng=+O.lng}
+ if(O.lat!==''){st.lat=+O.lat;st.lng=+O.lng}if(O.gym!=='none')st.split=splitFromPre(O.split);
  const r=[setDoc('planner','routine',{exam:E,after:R}),setDoc('planner','settings',st)];
  THP='';$('#onb').hidden=true;applyTheme(O.theme);burst(innerWidth/2,innerHeight/3,70);toast('Your planner is ready.',r);scheduleRender();setTimeout(enterAnim,60)}
 Object.assign(A,{
@@ -1612,6 +1612,34 @@ Object.assign(A,{
  'ob-sync':()=>{$('#onb').hidden=true;openSettings()},
  onb:()=>showOnb(false)
 });
+
+/* ---------- editable workout week ---------- */
+const GX={
+ push:{n:'Push',ex:[['Bench press','4 × 6–8'],['Overhead press','3 × 8'],['Incline dumbbell press','3 × 10'],['Lateral raise','3 × 12–15'],['Triceps pushdown','3 × 12']]},
+ pull:{n:'Pull',ex:[['Pull-ups or lat pulldown','4 × 8'],['Barbell row','3 × 8'],['Seated cable row','3 × 10'],['Face pull','3 × 15'],['Dumbbell curl','3 × 12']]},
+ legs:{n:'Legs',ex:[['Squat','4 × 6–8'],['Romanian deadlift','3 × 8'],['Leg press','3 × 10'],['Leg curl','3 × 12'],['Calf raise','4 × 15']]},
+ upper:{n:'Upper',ex:[['Incline bench press','3 × 8'],['Pull-ups','3 × clean reps'],['Dumbbell shoulder press','3 × 10'],['Cable row','3 × 10'],['Curl and pushdown','3 × 12']]},
+ lower:{n:'Lower',ex:[['Deadlift','3 × 5'],['Bulgarian split squat','3 × 10 each leg'],['Leg extension','3 × 12'],['Hip thrust','3 × 10'],['Plank','3 × 45 s']]},
+ ct:{n:'Chest and triceps',ex:[['Bench press','4 × 6–8'],['Incline dumbbell press','3 × 10'],['Cable or pec-deck fly','3 × 12'],['Dips or close-grip bench','3 × 8–10'],['Triceps pushdown','3 × 12'],['Overhead triceps extension','3 × 12']]},
+ bb:{n:'Back and biceps',ex:[['Pull-ups or lat pulldown','4 × 8'],['Barbell row','3 × 8'],['Seated cable row','3 × 10'],['Face pull','3 × 15'],['Barbell curl','3 × 10'],['Hammer curl','3 × 12']]},
+ sl:{n:'Shoulders and legs',ex:[['Overhead press','4 × 6–8'],['Lateral raise','3 × 15'],['Rear-delt fly','3 × 15'],['Squat','4 × 6–8'],['Romanian deadlift','3 × 8'],['Leg extension','3 × 12'],['Calf raise','3 × 15']]},
+ full:{n:'Full body',ex:[['Squat','3 × 8'],['Bench press','3 × 8'],['Barbell row','3 × 8'],['Overhead press','3 × 10'],['Plank','3 × 45 s']]},
+ cardio:{n:'Cardio and core',ex:[['Brisk walk, cycle or run','25–30 min'],['Hanging knee raise','3 × 12'],['Plank','3 × 45 s']]}};
+const GPRE={
+ ppl:{n:'Push, pull, legs + upper, lower',d:['push','pull','legs','','upper','lower','']},
+ bro:{n:'Chest-tri, back-bi, shoulders-legs, twice a week',d:['ct','bb','sl','ct','bb','sl','']},
+ ul:{n:'Upper and lower, 4 days',d:['upper','lower','','upper','lower','','']},
+ fb:{n:'Full body, 3 days',d:['full','','full','','full','','']},
+ lite:{n:'Light: 2 full body + cardio',d:['full','','cardio','','full','','']}};
+const DAYN=['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'];
+const splitFromPre=p=>(GPRE[p]||GPRE.ppl).d.map(x=>x?{n:GX[x].n,ex:GX[x].ex.map(e=>({a:e[0],b:e[1]}))}:null);
+function SPL(w){const s=ST().split;if(Array.isArray(s)&&s.length===7){const x=s[w];return x&&x.n?{n:x.n,ex:(x.ex||[]).map(e=>[e.a||'',e.b||''])}:null}return SPLIT[w]}
+function splitDlg(pre){const cur=pre?splitFromPre(pre):[0,1,2,3,4,5,6].map(w=>{const x=SPL(w);return x?{n:x.n,ex:x.ex.map(e=>({a:e[0],b:e[1]}))}:null});
+ const body='<p class="mute sm">Start from a plan, then change any day. Leave a day\'s name empty for a rest day (you get a walk and a stretch instead). One exercise per line, sets after a comma.</p><div class="pills">'+Object.entries(GPRE).map(([k,v])=>'<button type="button" class="pill" data-a="split-pre" data-p="'+k+'">'+esc(v.n)+'</button>').join('')+'</div>'
+  +DAYN.map((dn,w)=>{const x=cur[w];return '<div class="dsec"><b class="l">'+dn+'</b><input name="n'+w+'" maxlength="40" placeholder="Rest day" value="'+esc(x?x.n:'')+'"><textarea name="e'+w+'" rows="3" placeholder="Bench press, 4 × 8">'+esc(x?x.ex.map(e=>e.a+(e.b?', '+e.b:'')).join('\n'):'')+'</textarea></div>'}).join('');
+ openDlg('My workout week',body,f=>{const sp=DAYN.map((_,w)=>{const n=str(f['n'+w],40);if(!n)return null;return {n,ex:String(f['e'+w]||'').split('\n').map(l=>l.trim()).filter(Boolean).slice(0,12).map(l=>{const i=l.lastIndexOf(',');return i>0?{a:l.slice(0,i).trim().slice(0,60),b:l.slice(i+1).trim().slice(0,30)}:{a:l.slice(0,60),b:''}})}});
+  const s=strip(S.planner.settings||{});const r=setDoc('planner','settings',Object.assign(s,{split:sp}));toast('Workout week saved.',r)})}
+Object.assign(A,{'split':()=>splitDlg(),'split-pre':b=>splitDlg(b.dataset.p)});
 
 /* boot */
 $$('[data-i]').forEach(el=>el.insertAdjacentHTML('afterbegin',ic(el.dataset.i)));
