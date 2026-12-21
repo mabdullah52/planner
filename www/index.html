@@ -30,6 +30,115 @@ h1,h2,h3{margin:0;line-height:1.1;font-weight:700}h2{font-size:19px}h3{font-size
 .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
+<script>try{document.documentElement.dataset.accent=localStorage.getItem("p27:theme")||"aurora"}catch(e){document.documentElement.dataset.accent="aurora"}</script>
+<style id="look">
+@property --p{syntax:'<number>';inherits:true;initial-value:0}
+:root{--a1:#8b5cf6;--a2:#22d3ee;--a3:#f472b6;--on:#fff;--bg:#09090f;--bg2:#14141d;
+ --mint:#34d399;--sky:#60a5fa;--pink:#f472b6;--lil:#a78bfa;--org:#fb923c;--acc:var(--a1);
+ --grad:linear-gradient(135deg,var(--a1),var(--a2));
+ --k-study:#60a5fa;--k-career:#a78bfa;--k-research:#22d3ee;--k-body:#34d399;--k-prayer:#fbbf24;--k-me:#f472b6;--k-family:#fb7185;--k-rest:#818cf8;--k-other:#94a3b8}
+:root[data-accent=ocean]{--a1:#3b82f6;--a2:#06b6d4;--a3:#818cf8;--on:#fff;--bg:#070b14;--bg2:#0f1626}
+:root[data-accent=emerald]{--a1:#10b981;--a2:#a3e635;--a3:#22d3ee;--on:#03140d;--bg:#060c0a;--bg2:#0f1a16}
+:root[data-accent=sunset]{--a1:#f97316;--a2:#f43f5e;--a3:#facc15;--on:#fff;--bg:#0e0907;--bg2:#1a1210}
+:root[data-accent=rose]{--a1:#ec4899;--a2:#a78bfa;--a3:#fb7185;--on:#fff;--bg:#0d080c;--bg2:#1a1018}
+:root[data-accent=gold]{--a1:#eab308;--a2:#f59e0b;--a3:#fde68a;--on:#1a1300;--bg:#0b0a07;--bg2:#18160e}
+:root[data-accent=mono]{--a1:#ececec;--a2:#a3a3a8;--a3:#d4d4d8;--on:#111;--bg:#0c0c0d;--bg2:#161618;--mint:#ececec;--sky:#d4d4d8;--pink:#bdbdc2;--lil:#bdbdc2;--org:#d4d4d8;
+ --k-study:#ececec;--k-career:#c8c8cc;--k-research:#a9a9ae;--k-body:#dcdce0;--k-prayer:#fff;--k-me:#8e8e93;--k-family:#b4b4b9;--k-rest:#7a7a7f;--k-other:#5f5f64}
+body{background:var(--bg);transition:background .5s}
+body::before{content:"";position:fixed;inset:-25%;z-index:-1;pointer-events:none;
+ background:radial-gradient(36% 30% at 16% 10%,color-mix(in srgb,var(--a1) 30%,transparent),transparent 70%),
+ radial-gradient(32% 28% at 88% 16%,color-mix(in srgb,var(--a2) 20%,transparent),transparent 70%),
+ radial-gradient(40% 34% at 62% 94%,color-mix(in srgb,var(--a3) 15%,transparent),transparent 70%);
+ filter:blur(30px);animation:drift 30s ease-in-out infinite alternate}
+:root[data-accent=mono] body::before{opacity:.3}
+@keyframes drift{50%{transform:translate3d(3%,-2%,0) rotate(7deg)}100%{transform:translate3d(-3%,2%,0) rotate(-5deg)}}
+.top{background:color-mix(in srgb,var(--bg) 80%,transparent)}
+@media(max-width:899px){.rail{background:color-mix(in srgb,var(--bg) 92%,transparent)}}
+.logo{background:var(--grad);color:var(--on);box-shadow:0 0 24px -6px var(--a1)}
+.card{background:linear-gradient(160deg,rgba(255,255,255,.065),rgba(255,255,255,.022));border-color:rgba(255,255,255,.085);transition:border-color .3s,box-shadow .3s}
+@media(hover:hover){.card:hover{border-color:color-mix(in srgb,var(--a1) 38%,rgba(255,255,255,.08));box-shadow:0 16px 44px -22px color-mix(in srgb,var(--a1) 60%,transparent)}}
+.btn{background:var(--grad);color:var(--on);box-shadow:0 8px 22px -10px color-mix(in srgb,var(--a1) 80%,transparent);transition:transform .15s,box-shadow .25s,filter .2s}
+@media(hover:hover){.btn:hover{filter:brightness(1.08);box-shadow:0 12px 30px -10px color-mix(in srgb,var(--a1) 90%,transparent)}}
+.btn.ghost{background:var(--card2);color:var(--ink);box-shadow:none}.btn.danger{background:transparent;box-shadow:none}
+.btn:active,.ib:active,.chip:active,.pill:active,.mood:active,.send:active,.tile:active,.opt:active,.swb:active{transform:scale(.95)}
+.ib,.chip,.pill,.mood,.send{transition:transform .15s,background .2s,border-color .2s,color .2s}
+.send,.mic{background:var(--grad);color:var(--on)}
+.mic{box-shadow:0 10px 28px -8px var(--a1)}
+.lnk{color:var(--a2)}a{color:var(--a2)}
+.chip:hover{border-color:color-mix(in srgb,var(--a1) 50%,var(--line))}
+.mood.on,.mood[data-m=rain].on,.mood[data-m=storm].on{background:var(--grad);color:var(--on)}
+.big,.vh h1{background:linear-gradient(120deg,var(--ink) 35%,var(--a2) 75%,var(--a1));-webkit-background-clip:text;background-clip:text;color:transparent;padding-bottom:.06em}
+.greet{font-weight:700;background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent;display:inline-block}
+.cmp{background:linear-gradient(155deg,color-mix(in srgb,var(--a1) 12%,transparent),rgba(255,255,255,.02) 60%);border-color:color-mix(in srgb,var(--a1) 30%,transparent)}
+.ring{background:conic-gradient(var(--a1),var(--a2) calc(var(--p)*1%),rgba(255,255,255,.08) 0);box-shadow:0 0 30px -10px var(--a1)}
+.hq{border-left-color:var(--a1);background:color-mix(in srgb,var(--a1) 8%,transparent)}
+.prog i,.bar>i{background:linear-gradient(90deg,var(--c,var(--a1)),var(--a2));transform-origin:left}
+.now{background:var(--grad);box-shadow:0 0 12px var(--a1)}.now::before{color:var(--a2)}
+.tl-row .dot{box-shadow:0 0 10px -1px var(--c)}
+.rail a{position:relative;transition:background .2s,color .2s}
+.rail a.on{background:linear-gradient(90deg,color-mix(in srgb,var(--a1) 24%,transparent),color-mix(in srgb,var(--a1) 6%,transparent))}
+.rail a.on .i{color:var(--a2)}
+@media(hover:hover){.rail a:not(.on):hover{color:var(--ink);background:var(--card)}}
+@media(min-width:900px){.rail a.on::before{content:"";position:absolute;left:0;top:10px;bottom:10px;width:3px;border-radius:3px;background:var(--grad)}}
+.wkq i{background:color-mix(in srgb,var(--a1) calc(8% + var(--a)*85%),rgba(255,255,255,.05))}
+/* entrance */
+.view.enter .card,.view.enter .tile,.view.enter .hd,.view.enter .vh{animation:rise .6s cubic-bezier(.2,.8,.2,1) both}
+.view.enter .ring{animation:ringin 1.2s cubic-bezier(.2,.8,.2,1) .2s both}
+.view.enter .prog i,.view.enter .bar>i{animation:grow 1.1s cubic-bezier(.2,.8,.2,1) .25s both}
+@keyframes rise{from{opacity:0;transform:translateY(16px) scale(.985)}}
+@keyframes ringin{from{--p:0}}
+@keyframes grow{from{transform:scaleX(0)}}
+/* hub */
+.hub{display:grid;gap:12px;grid-template-columns:repeat(2,minmax(0,1fr))}
+@media(min-width:640px){.hub{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.tile{position:relative;display:grid;gap:4px;align-content:start;min-height:118px;padding:14px;border-radius:18px;border:1px solid rgba(255,255,255,.085);background:linear-gradient(160deg,rgba(255,255,255,.065),rgba(255,255,255,.02));color:var(--ink);text-decoration:none;text-align:left;overflow:hidden;font:inherit;transition:transform .25s,border-color .25s,box-shadow .25s}
+.tile::after{content:"";position:absolute;right:-30px;bottom:-40px;width:110px;height:110px;border-radius:50%;background:var(--tc);opacity:.16;filter:blur(22px);transition:opacity .3s,transform .5s;pointer-events:none}
+@media(hover:hover){.tile:hover{transform:translateY(-3px);border-color:color-mix(in srgb,var(--tc) 55%,transparent);box-shadow:0 18px 36px -20px var(--tc)}.tile:hover::after{opacity:.32;transform:scale(1.35)}}
+.tile .ti{width:38px;height:38px;border-radius:12px;display:grid;place-items:center;background:color-mix(in srgb,var(--tc) 22%,transparent);color:var(--tc);margin-bottom:6px}
+.tile b{font-size:15px}.tile .ts2{font-size:13px;color:var(--mute);line-height:1.35}
+.nn{display:grid;gap:12px}
+.nn-row{display:flex;gap:12px;align-items:flex-start}
+.nn .pulse{width:12px;height:12px;margin-top:6px;flex:none;border-radius:50%;background:var(--a2);animation:beat 2s infinite}
+.nn .pulse.nx{background:transparent;border:2px solid var(--dim);animation:none}
+@keyframes beat{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--a2) 70%,transparent)}70%,100%{box-shadow:0 0 0 12px transparent}}
+.nn .t{font-weight:700;font-size:17px}
+/* confetti */
+.cf{position:fixed;z-index:95;width:7px;height:11px;border-radius:2px;pointer-events:none}
+/* onboarding */
+#onb{position:fixed;inset:0;z-index:70;display:grid;place-items:center;padding:16px;background:color-mix(in srgb,var(--bg) 72%,transparent);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);animation:fade .4s both}
+@keyframes fade{from{opacity:0}}
+.ob{width:min(560px,100%);max-height:calc(100dvh - 32px);overflow:auto;border-radius:28px;padding:26px;background:linear-gradient(165deg,color-mix(in srgb,var(--a1) 14%,var(--bg2)),var(--bg2) 55%);border:1px solid rgba(255,255,255,.1);box-shadow:0 30px 90px -20px rgba(0,0,0,.75),0 0 80px -40px var(--a1)}
+.ob-step{animation:obin .45s cubic-bezier(.2,.8,.2,1) both}
+@keyframes obin{from{opacity:0;transform:translateX(26px)}}
+.ob-dots{display:flex;gap:6px;margin-bottom:22px}.ob-dots i{height:4px;flex:1;border-radius:3px;background:rgba(255,255,255,.1);transition:background .4s}.ob-dots i.on{background:var(--grad)}
+.ob h2{font-family:var(--d);font-weight:400;font-size:clamp(32px,7vw,42px);line-height:1.05;margin-bottom:8px}
+.ob label{display:grid;gap:6px;font-weight:600;font-size:14px;margin-top:14px}
+.ob input:not([type=checkbox]){min-height:48px;width:100%;padding:10px 14px;border-radius:14px;border:1px solid var(--line);background:rgba(0,0,0,.28);font-size:16px;outline:none}
+.ob input:focus{border-color:var(--a1)}
+.ob .two{display:grid;gap:0 12px;grid-template-columns:repeat(2,minmax(0,1fr))}
+.opts{display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));margin-top:12px}
+.opt{display:flex;gap:10px;align-items:center;min-height:54px;padding:10px 14px;border-radius:16px;border:1px solid var(--line);background:var(--card);font-weight:600;text-align:left;transition:border-color .2s,background .2s,transform .15s}
+.opt .i{color:var(--a2)}
+.opt.on{border-color:var(--a1);background:color-mix(in srgb,var(--a1) 20%,transparent)}
+.sw{display:grid;grid-template-columns:repeat(auto-fill,minmax(100px,1fr));gap:10px;margin-top:14px}
+.swb{display:grid;gap:8px;padding:10px;border-radius:16px;border:1px solid var(--line);background:var(--card);font-weight:600;font-size:14px;transition:border-color .2s,transform .15s}
+.swb i{height:42px;border-radius:11px;display:block}
+.swb.on{border-color:var(--ink);box-shadow:0 0 0 2px color-mix(in srgb,var(--ink) 25%,transparent)}
+.ob-nav{display:flex;justify-content:space-between;gap:10px;margin-top:26px;flex-wrap:wrap}
+.hero-ic{width:66px;height:66px;border-radius:20px;display:grid;place-items:center;background:var(--grad);color:var(--on);margin-bottom:18px;animation:float 4s ease-in-out infinite;box-shadow:0 14px 40px -10px var(--a1)}
+.hero-ic .i{width:30px;height:30px}
+@keyframes float{50%{transform:translateY(-7px)}}
+.ob .feat{display:grid;gap:10px;margin-top:16px}
+.ob .feat div{display:flex;gap:12px;align-items:center;color:var(--mute)}
+.ob .feat .i{color:var(--a2)}
+.ob .cbx{display:flex;align-items:center;gap:10px;font-weight:600}
+.ob .cbx input{width:20px;height:20px;accent-color:var(--a1)}
+.db .sw{margin-bottom:6px}
+.brand{white-space:nowrap}
+@media(max-width:480px){.sync{font-size:0;gap:0}}
+.db .sw{grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}.db .swb{padding:6px;font-size:12px;gap:6px}.db .swb i{height:28px;border-radius:8px}
+</style>
+
 </head>
 <body>
 <style>
@@ -191,6 +300,7 @@ textarea{width:100%;resize:vertical;background:rgba(0,0,0,.25);border:1px solid 
 <div class="tg">
  <div class="tm">
   <div id="t-head" class="o1"><p class="mute">Loading your planner…</p></div>
+  <div id="t-hub" class="o3"></div>
   <div class="card cmp o2">
    <div class="cmp-top">
     <button type="button" id="mic" class="mic" data-a="mic" data-i="mic" aria-label="Speak instead of typing" hidden></button>
@@ -370,6 +480,7 @@ legend{color:var(--mute);font-size:14px;font-weight:600;padding:0 6px}
   <p class="co-foot">Coaches are AI, not people, and they run on your Claude usage. Nothing in your plan changes until you tap Yes.</p>
  </div>
 </aside>
+<div id="onb" hidden><div class="ob" role="dialog" aria-modal="true" aria-label="Set up your planner"></div></div>
 <dialog id="dlg" aria-label="Edit"><form id="dlgf" method="dialog" novalidate></form></dialog>
 <div id="toast" class="toast" role="status" hidden></div>
 <div id="cere" class="cere" role="dialog" aria-label="New medal" hidden><div class="cere-in"><div id="cere-m"></div><p class="mute">New medal</p><h2 id="cere-n"></h2><p id="cere-d" class="mute"></p><button type="button" class="btn" data-a="medal-ok">Nice</button></div></div>
@@ -450,9 +561,9 @@ edit:'<path d="M4 20l4-1L19 8l-3-3L5 16z"/>'
 };
 const ic=(n,c)=>'<svg class="i'+(c?' '+c:'')+'" viewBox="0 0 24 24" aria-hidden="true">'+(IC[n]||'')+'</svg>';
 
-const CATS={study:{n:'Study',c:'#ececec'},career:{n:'Career',c:'#c8c8cc'},research:{n:'Research',c:'#a9a9ae'},body:{n:'Body',c:'#dcdce0'},prayer:{n:'Prayer',c:'#ffffff'},me:{n:'Me time',c:'#8e8e93'},family:{n:'Family',c:'#b4b4b9'},rest:{n:'Sleep',c:'#7a7a7f'},other:{n:'Other',c:'#5f5f64'}};
+const CATS={study:{n:'Study',c:'var(--k-study)'},career:{n:'Career',c:'var(--k-career)'},research:{n:'Research',c:'var(--k-research)'},body:{n:'Body',c:'var(--k-body)'},prayer:{n:'Prayer',c:'var(--k-prayer)'},me:{n:'Me time',c:'var(--k-me)'},family:{n:'Family',c:'var(--k-family)'},rest:{n:'Sleep',c:'var(--k-rest)'},other:{n:'Other',c:'var(--k-other)'}};
 const cc=c=>(CATS[c]||CATS.other).c;
-const HABITS=[{k:'read',n:'Novel',i:'book',c:'#8e8e93'},{k:'chess',n:'Chess',i:'knight',c:'#a9a9ae'},{k:'ted',n:'TED talk',i:'play',c:'#ececec'},{k:'journal',n:'Journal',i:'pen',c:'#ffffff'},{k:'tv',n:'Episodes',i:'tv',c:'#c8c8cc'},{k:'dsa',n:'1 coding problem',i:'brief',c:'#dcdce0'},{k:'eng',n:'10 English words',i:'book',c:'#a9a9ae'},{k:'noscroll',n:'No social media till Zuhr',i:'eye',c:'#8e8e93'}];
+const HABITS=[{k:'read',n:'Novel',i:'book',c:'var(--k-me)'},{k:'chess',n:'Chess',i:'knight',c:'var(--k-research)'},{k:'ted',n:'TED talk',i:'play',c:'var(--k-family)'},{k:'journal',n:'Journal',i:'pen',c:'var(--k-prayer)'},{k:'tv',n:'Episodes',i:'tv',c:'var(--k-rest)'},{k:'dsa',n:'1 coding problem',i:'brief',c:'var(--k-study)'},{k:'eng',n:'10 English words',i:'book',c:'var(--k-career)'},{k:'noscroll',n:'No social media till Zuhr',i:'eye',c:'var(--k-body)'}];
 const PRAY=[['fajr','Fajr'],['zuhr','Zuhr'],['asr','Asr'],['maghrib','Maghrib'],['isha','Isha']];
 const MOODS=[['sun','Clear'],['cloud','Cloudy'],['rain','Heavy'],['storm','Stormy']];
 const LISTS=[['groceries','Groceries'],['ideas','Ideas'],['books','Books'],['shows','Shows'],['try','Things to try']];
@@ -568,17 +679,17 @@ e:[
 {n:100,ar:"سُبْحَانَ اللَّهِ وَبِحَمْدِهِ",tr:"SubhanAllahi wa bihamdihi",en:"Glory be to Allah and praise be to Him."}]};
 const DEEN=[{k:'sFajr',n:"Fajr Sunnah, 2 rak'ahs"},{k:'azkarM',n:'Morning azkar',dz:'m'},{k:'quran',n:'Quran'},{k:'duha',n:"Duha, 2 rak'ahs",opt:1},{k:'azkarE',n:'Evening azkar',dz:'e'},{k:'istighfar',n:'Istighfar ×100',cnt:100},{k:'parents',n:'Dua for parents'},{k:'deed',n:'One good deed or sadaqah'},{k:'witr',n:'Witr'},{k:'mulk',n:'Surah al-Mulk at night'},{k:'tahajjud',n:'Tahajjud',opt:1},{k:'kahf',n:'Surah al-Kahf',fri:1},{k:'salawat',n:'Salawat ×100',fri:1,cnt:100},{k:'fast',n:'Sunnah fast',mt:1,opt:1}];
 const dayIdx=(k,n)=>((diffD('2026-12-21',k)%n)+n)%n;
-function sunT(k,ang){const lat=31.5204*Math.PI/180,lng=74.3587,d=pd(k);const N=Math.round((Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())-Date.UTC(d.getFullYear(),0,0))/864e5);const g=2*Math.PI/365*(N-1);
+function sunT(k,ang){const _s=ST(),_h=_s.lat!=null&&_s.lat!==''&&isFinite(+_s.lat),lat=(_h?+_s.lat:31.5204)*Math.PI/180,lng=_h?+_s.lng:74.3587,d=pd(k);const N=Math.round((Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())-Date.UTC(d.getFullYear(),0,0))/864e5);const g=2*Math.PI/365*(N-1);
  const eq=229.18*(0.000075+0.001868*Math.cos(g)-0.032077*Math.sin(g)-0.014615*Math.cos(2*g)-0.040849*Math.sin(2*g));
  const dec=0.006918-0.399912*Math.cos(g)+0.070257*Math.sin(g)-0.006758*Math.cos(2*g)+0.000907*Math.sin(2*g)-0.002697*Math.cos(3*g)+0.00148*Math.sin(3*g);
  const z=(90+ang)*Math.PI/180,ha=Math.acos(clamp((Math.cos(z)-Math.sin(lat)*Math.sin(dec))/(Math.cos(lat)*Math.cos(dec)),-1,1))*180/Math.PI;
- return Math.round(720-4*lng-eq+300-4*ha)}
-function prayT(p,k){const s=ST(),v=(s.prayers||{})[p];if(isT(v))return normT(v);if(p==='fajr'&&s.fajrAuto!==false)return hm(sunT(k,18));return ''}
+ return Math.round(720-4*lng-eq-d.getTimezoneOffset()-4*ha)}
+function prayT(p,k){const s=ST(),v=(s.prayers||{})[p];if(s.deen===false)return '';if(isT(v))return normT(v);if(p==='fajr'&&s.fajrAuto!==false)return hm(sunT(k,18));return ''}
 const qGoal=k=>{const s=ST();return phase(k)==='exam'?(+s.quranGoalExam||2):(+s.quranGoal||4)};
 function deenFor(k){const w=wd(k);return DEEN.filter(x=>(!x.fri||w===4)&&(!x.mt||w===0||w===3))}
 function scoreItems(k){const d=day(k),h=d.habits||{},s=ST(),ph=phase(k),L=[];
  PRAY.forEach(([p,n])=>{if(prayT(p,k))L.push([n,!!(d.prayers||{})[p]])});
- deenFor(k).filter(x=>!x.opt).forEach(x=>L.push([x.n,x.k==='quran'?(+d.quran||0)>=qGoal(k):!!h[x.k]]));
+ if(s.deen!==false)deenFor(k).filter(x=>!x.opt).forEach(x=>L.push([x.n,x.k==='quran'?(+d.quran||0)>=qGoal(k):!!h[x.k]]));
  L.push(['Water',(+d.water||0)>=(+s.waterGoal||8)],['Workout',!!(d.workout||{}).done]);
  const sl=d.sleep||{},tb=sleepTarget(addD(k,-1)).bed;L.push(['Slept on time',!!(sl.bed&&tb&&adj(tm(sl.bed))<=adj(tm(tb))+15)]);
  const need=skillsFor(k);L.push(['Life skills',need.every(x=>(d.skills||{})[x.id])]);
@@ -730,7 +841,7 @@ function blocksFor(k){
  const fj=prayT('fajr',k),as=prayT('asr',k);
  if(fj)out.push({id:'dz-m',s:hm(tm(fj)+20),t:'Morning azkar and Quran',c:'prayer',h:'azkarM'});
  if(as)out.push({id:'dz-e',s:hm(tm(as)+20),t:'Evening azkar, 10 minutes',c:'prayer',h:'azkarE'});
- if(t.bed){const bm=adj(tm(t.bed));out.push({id:'wind',s:hm(bm-30),t:'Wind down: Surah al-Mulk, journal, plan tomorrow, phone away',c:'rest',k:'wind'});out.push({id:'bed',s:t.bed,t:'Lights out',c:'rest',k:'bed'})}
+ if(t.bed){const bm=adj(tm(t.bed));out.push({id:'wind',s:hm(bm-30),t:'Wind down: '+(s.deen===false?'':'Surah al-Mulk, ')+'journal, plan tomorrow, phone away',c:'rest',k:'wind'});out.push({id:'bed',s:t.bed,t:'Lights out',c:'rest',k:'bed'})}
  return out}
 function schedule(k){
  const d=day(k),P=d.plan||{},pins=P.pin||{},ref=todayK()===k?nowM():0;
@@ -805,14 +916,16 @@ function scheduleRender(){if(rq)return;rq=true;requestAnimationFrame(()=>{rq=fal
 const typing=()=>{const a=document.activeElement;return !!(a&&a.closest&&a.closest('[data-keep]')&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))};
 document.addEventListener('focusout',()=>{if(pend)setTimeout(()=>{if(!typing())render()},0)});
 function render(){
- if(typing()){pend=true;return}pend=false;
+ if(typing()){pend=true;return}pend=false;syncTheme();
  $$('.view').forEach(v=>v.hidden=v.id!=='v-'+VIEW);
  $$('#nav a').forEach(a=>a.classList.toggle('on',a.dataset.v===VIEW||(VIEW==='month'&&a.dataset.v==='week')));
  if(!firstDone){$('#t-head').innerHTML='<p class="mute">Loading your planner…</p>';return}
  try{({today:rToday,week:rWeek,month:rMonth,skills:rSkills,goals:rGoals,deadlines:rDead,notes:rNotes,medals:rMedals}[VIEW]||rToday)()}catch(e){console.error(e)}
  if(!$('#coach').hidden)rCoMsgs();
+ if(firstDone&&!ENTERED){ENTERED=true;setTimeout(enterAnim,0)}
+ if(!$('#onb').hidden&&ONB.st===0&&(S.planner.settings||Object.keys(S.goals).length))$('#onb').hidden=true;
 }
-function route(){const h=location.hash.slice(1);VIEW=VIEWS.includes(h)?h:'today';$('#more').hidden=true;render();window.scrollTo(0,0)}
+function route(){const h=location.hash.slice(1);VIEW=VIEWS.includes(h)?h:'today';$('#more').hidden=true;render();window.scrollTo(0,0);enterAnim()}
 addEventListener('hashchange',route);
 
 function phaseLine(k){const s=ST(),t=sleepTarget(k);let a='';
@@ -824,18 +937,18 @@ function phaseLine(k){const s=ST(),t=sleepTarget(k);let a='';
  return a+(t.bed?'. Tonight: lights out '+fTs(t.bed)+', up at '+fTs(sleepTarget(addD(k,1)).wake)+'.':'')}
 
 function rToday(){
- if(MODE==='local'&&!S.planner.settings&&!Object.keys(S.goals).length){$('#t-head').innerHTML='<div class="card ask"><h2>Welcome to your planner</h2><p class="mute" style="margin-top:6px">This copy starts empty. Restore the backup you downloaded from the Claude version, or turn on GitHub sync in Settings if another device already has your data.</p><div class="row" style="margin-top:12px"><button type="button" class="btn" data-a="restore">Restore backup</button><button type="button" class="btn ghost" data-a="settings">Settings</button></div></div>';['#t-exam','#t-first','#t-light','#t-tl','#t-w','#t-sk','#t-dl','#t-jr','#t-in','#t-deen','#t-book'].forEach(s=>{const e=$(s);if(e)e.innerHTML=''});return}
+ if(!S.planner.settings&&!Object.keys(S.goals).length){$('#t-head').innerHTML='<div class="card ask"><h2>Welcome</h2><p class="mute" style="margin-top:6px">Set up your planner in about a minute, or bring in a backup you already have.</p><div class="row" style="margin-top:12px"><button type="button" class="btn" data-a="onb">Set it up</button><button type="button" class="btn ghost" data-a="restore">Restore backup</button></div></div>';['#t-hub','#t-exam','#t-first','#t-light','#t-tl','#t-w','#t-sk','#t-dl','#t-jr','#t-in','#t-deen','#t-book'].forEach(s=>{const e=$(s);if(e)e.innerHTML=''});setTimeout(()=>showOnb(true),0);return}
  const k=todayK(),d=day(k),dd=pd(k),real=dk(new Date());
  const moods=MOODS.map(([m,n])=>'<button type="button" class="mood'+(d.mood===m?' on':'')+'" data-a="mood" data-m="'+m+'" aria-pressed="'+(d.mood===m)+'">'+ic(m)+'<span>'+n+'</span></button>').join('');
- $('#t-head').innerHTML='<div class="hd"><div><p class="mute">'+DL[wd(k)]+(k!==real?', still counts as today until 4 am':'')+'</p><h1 class="big">'+dd.getDate()+' '+ML[dd.getMonth()]+'</h1><p class="phase">'+esc(phaseLine(k))+'</p>'+hij(k)+'</div><div style="display:grid;gap:12px;justify-items:end">'+scoreHtml(k)+'<div class="moods" role="group" aria-label="How does today feel?">'+moods+'</div></div></div>';
- rExam(k);rFirst(k);rLight(k);rDeen(k);rBook(k);rTL(k);rW(k);rSkPrev(k);rDlSoon(k);rJournal(k);rInbox(k);
+ $('#t-head').innerHTML='<div class="hd"><div><p class="greet">'+greet()+'</p><p class="mute">'+DL[wd(k)]+(k!==real?', still counts as today until 4 am':'')+'</p><h1 class="big">'+dd.getDate()+' '+ML[dd.getMonth()]+'</h1><p class="phase">'+esc(phaseLine(k))+'</p>'+hij(k)+'</div><div style="display:grid;gap:12px;justify-items:end">'+scoreHtml(k)+'<div class="moods" role="group" aria-label="How does today feel?">'+moods+'</div></div></div>';
+ rHub(k);rExam(k);rFirst(k);rLight(k);rDeen(k);rBook(k);rTL(k);rW(k);rSkPrev(k);rDlSoon(k);rJournal(k);rInbox(k);
 }
 function hij(k){try{return '<p class="dim sm" style="margin-top:4px">'+new Intl.DateTimeFormat('en-u-ca-islamic-umalqura',{day:'numeric',month:'long',year:'numeric'}).format(pd(k))+' (approximate)</p>'}catch(e){return ''}}
 function scoreHtml(k){const p=scorePct(k),ws=weekStart(k);const q=[...Array(7)].map((_,i)=>{const x=addD(ws,i);return '<i title="'+fD(x)+'" style="--a:'+(x<=k&&S.days[x]?scorePct(x)/100:0)+'"></i>'}).join('');
  return '<button type="button" class="score" data-a="score" style="background:none;border:0;color:inherit;text-align:left;padding:0" aria-label="Today\'s score '+p+'%, see what is left"><span class="ring" style="--p:'+p+'"><b>'+p+'%</b></span><span><b>Today\'s score</b><br><span class="dim sm">'+(p>=80?'A top-1% day':'80% makes a top-1% day')+'</span><span class="wkq" aria-hidden="true">'+q+'</span></span></button>'}
-function rDeen(k){const d=day(k),hb=d.habits||{},w=wd(k),hd=HADITH[dayIdx(k,HADITH.length)],wy=WAYS[dayIdx(k,WAYS.length)],qt=QUOTES[(dayIdx(k,QUOTES.length)+5)%QUOTES.length];
+function rDeen(k){if(ST().deen===false){$('#t-deen').innerHTML='';return}const d=day(k),hb=d.habits||{},w=wd(k),hd=HADITH[dayIdx(k,HADITH.length)],wy=WAYS[dayIdx(k,WAYS.length)],qt=QUOTES[(dayIdx(k,QUOTES.length)+5)%QUOTES.length];
  const pages=+d.quran||0,g=qGoal(k);let tot=0;Object.values(S.days).forEach(x=>tot+=+x.quran||0);const kh=Math.floor(tot/604),rem=tot%604;
- const pills=deenFor(k).filter(x=>x.k!=='quran').map(x=>{const on=!!hb[x.k];return '<button type="button" class="pill'+(on?' on':'')+'" style="--c:#ececec" data-a="'+(x.dz?'azkar':x.cnt?'tasbih':'deen')+'" data-k="'+x.k+'"'+(x.dz?' data-z="'+x.dz+'"':'')+' aria-pressed="'+on+'">'+(on?ic('check'):'')+'<span>'+esc(x.n)+'</span>'+(x.opt?'<span class="dim sm">extra</span>':'')+'</button>'}).join('');
+ const pills=deenFor(k).filter(x=>x.k!=='quran').map(x=>{const on=!!hb[x.k];return '<button type="button" class="pill'+(on?' on':'')+'" style="--c:var(--a1)" data-a="'+(x.dz?'azkar':x.cnt?'tasbih':'deen')+'" data-k="'+x.k+'"'+(x.dz?' data-z="'+x.dz+'"':'')+' aria-pressed="'+on+'">'+(on?ic('check'):'')+'<span>'+esc(x.n)+'</span>'+(x.opt?'<span class="dim sm">extra</span>':'')+'</button>'}).join('');
  const tip=w===6||w===2?'<p class="mute sm" style="margin-top:8px">Tomorrow is '+(w===6?'Monday':'Thursday')+', a Sunnah fasting day. Fast if your exams and gym allow it.</p>':w===4?'<p class="mute sm" style="margin-top:8px">It\'s Friday: Surah al-Kahf, lots of salawat, and Jumu\'ah.</p>':'';
  $('#t-deen').innerHTML='<div class="card"><div class="ch"><h2>'+ic('book')+' Deen</h2><button type="button" class="lnk" data-a="coach" data-c="deen">'+ic('spark')+' Deen coach</button></div>'
  +'<b class="sm mute">Hadith of the day</b><blockquote class="hq" style="margin-top:6px">'+esc(hd[0])+'</blockquote><p class="dim sm">'+esc(hd[1])+'. Meaning in plain English.</p>'
@@ -851,7 +964,7 @@ const BOOK=()=>S.planner.book?strip(S.planner.book):null;
 function rBook(k){const b=BOOK(),r=(day(k).reading)||null;
  if(!b||!b.title){$('#t-book').innerHTML='<div class="card"><div class="ch"><h2>'+ic('book')+' Reading</h2></div><p class="mute">Add the novel you are reading. Log your pages each day and Claude will quiz you on them so you know you understood.</p><div class="row" style="margin-top:10px"><button type="button" class="btn" data-a="book-set">'+ic('plus')+' Add my novel</button></div></div>';return}
  const pct=b.total?Math.min(100,Math.round((+b.cur||0)/b.total*100)):0,q=(day(k).quiz)||null;
- $('#t-book').innerHTML='<div class="card"><div class="ch"><h2>'+ic('book')+' Reading</h2><button type="button" class="lnk" data-a="book-set">Change book</button></div><p><b>'+esc(b.title)+'</b>'+(b.author?' <span class="mute">by '+esc(b.author)+'</span>':'')+'</p><div class="prog" style="margin:8px 0;--c:#ececec"><i style="width:'+pct+'%"></i></div><p class="mute sm">Page '+(+b.cur||0)+(b.total?' of '+b.total+', '+pct+'%':'')+'</p>'
+ $('#t-book').innerHTML='<div class="card"><div class="ch"><h2>'+ic('book')+' Reading</h2><button type="button" class="lnk" data-a="book-set">Change book</button></div><p><b>'+esc(b.title)+'</b>'+(b.author?' <span class="mute">by '+esc(b.author)+'</span>':'')+'</p><div class="prog" style="margin:8px 0;--c:var(--a1)"><i style="width:'+pct+'%"></i></div><p class="mute sm">Page '+(+b.cur||0)+(b.total?' of '+b.total+', '+pct+'%':'')+'</p>'
  +(r?'<p class="sm" style="margin-top:8px">Today: pages '+r.from+' to '+r.to+(r.ch?', '+esc(r.ch):'')+'</p>':'')
  +(q&&q.score?'<p class="sm mute">Today\'s quiz: '+esc(q.score)+'</p>':'')
  +'<div class="row" style="margin-top:10px"><button type="button" class="btn ghost" data-a="read-log">'+ic('plus')+' Log today\'s pages</button>'+(r?'<button type="button" class="btn" data-a="quiz">'+ic('spark')+' Quiz me</button>':'')+'</div></div>'}
@@ -867,7 +980,7 @@ async function quizStart(){const k=todayK(),b=BOOK()||{},r=day(k).reading;if(!r)
  if(!sample||SAMPLE_OFF){QZ={st:'ask',qs:OFFQ,offline:true,src:[],web:true,part:'',note:'Claude is not available right now, so these are self-check questions. Answer from memory, then flip back to the pages for anything you could not answer.'};openDlg('Self-check: pages '+r.from+' to '+r.to,'<div id="qz"></div>',null,'',true);rQuiz();return}
  QZ={st:'load'};openDlg('Quiz: pages '+r.from+' to '+r.to,'<div id="qz"><p class="think">Searching for what happens in those pages and writing your questions</p></div>',null,'<button type="button" class="btn ghost sp" data-a="qz-stop">Stop</button>',true);
  const ctl=QZ.ctl=new AbortController();let web=false;try{const L=await sample.limits();web=!!(L&&L.webSearch)}catch(e){}
- const prompt='Abdullah is reading the novel “'+b.title+'”'+(b.author?' by '+b.author:'')+'. Today he read pages '+r.from+' to '+r.to+(b.total?' of about '+b.total:'')+(r.ch?' ('+r.ch+')':'')+'.'+(r.mem?' In his own words, he remembers: “'+r.mem.slice(0,1200)+'”':'')+'\n'+(web?'Search the web for chapter summaries of this novel to work out which part of the story those pages most likely cover (page numbers differ between editions, so use the chapter if he gave one, or estimate from how far through the book he is). ':'You cannot search the web, so work from what you know about this novel. ')+'Then write 5 questions that check he understood that part: what happened, why characters acted as they did, one question on a theme or idea, and one asking what he thinks happens next or what he would do. Do not quote the book; ask in your own words, and do not spoil anything after these pages. If you are not confident which part of the story the pages cover, say so in "note" and ask more general questions about that stretch. If you do not know this novel, say so in "note" and build questions only from what he remembers.\nReply with only JSON: {"part":"short label, e.g. Chapters 3 to 4","note":"one plain sentence about how sure you are","questions":["...","...","...","...","..."],"sources":[{"title":"...","url":"https://..."}]}';
+ const prompt=UN()+' is reading the novel “'+b.title+'”'+(b.author?' by '+b.author:'')+'. Today he read pages '+r.from+' to '+r.to+(b.total?' of about '+b.total:'')+(r.ch?' ('+r.ch+')':'')+'.'+(r.mem?' In his own words, he remembers: “'+r.mem.slice(0,1200)+'”':'')+'\n'+(web?'Search the web for chapter summaries of this novel to work out which part of the story those pages most likely cover (page numbers differ between editions, so use the chapter if he gave one, or estimate from how far through the book he is). ':'You cannot search the web, so work from what you know about this novel. ')+'Then write 5 questions that check he understood that part: what happened, why characters acted as they did, one question on a theme or idea, and one asking what he thinks happens next or what he would do. Do not quote the book; ask in your own words, and do not spoil anything after these pages. If you are not confident which part of the story the pages cover, say so in "note" and ask more general questions about that stretch. If you do not know this novel, say so in "note" and build questions only from what he remembers.\nReply with only JSON: {"part":"short label, e.g. Chapters 3 to 4","note":"one plain sentence about how sure you are","questions":["...","...","...","...","..."],"sources":[{"title":"...","url":"https://..."}]}';
  try{const res=await sample.json(prompt,{signal:ctl.signal,cache:false,modelTier:'default',webSearch:web});if(!QZ||ctl!==QZ.ctl)return;
   const qs=Array.isArray(res&&res.questions)?res.questions.filter(x=>typeof x==='string').slice(0,6):[];if(!qs.length)throw {code:'empty_completion'};
   QZ={st:'ask',qs,part:str(res.part,120),note:str(res.note,300),src:Array.isArray(res.sources)?res.sources.filter(s=>s&&/^https:\/\//.test(s.url||'')).slice(0,4):[],web};rQuiz()}
@@ -881,7 +994,7 @@ async function quizCheck(){if(!QZ||QZ.st!=='ask')return;const k=todayK(),b=BOOK(
  if(QZ.offline){const n=ans.filter(Boolean).length;QZ=Object.assign(QZ,{st:'done',score:'Self-check: '+n+' of '+QZ.qs.length+' answered',fb:ans.map(a=>({verdict:a?'Answered':'Skipped',note:a||'Go back to the pages and find this one.'})),tip:'Any question you could not answer is a sign to reread that part tomorrow.'});rQuiz();setDay(k,['quiz'],{score:QZ.score,answers:ans,at:Date.now()});return}
  const sample=await getSample();const el=$('#qz');el.insertAdjacentHTML('afterbegin','<p class="think" id="qzt">Checking your answers</p>');
  const ctl=QZ.ctl=new AbortController();
- const prompt='You quizzed Abdullah on the novel “'+b.title+'”'+(b.author?' by '+b.author:'')+', pages '+r.from+' to '+r.to+(QZ.part?' (likely '+QZ.part+')':'')+'. Mark his answers kindly but honestly. Where you are not sure what the book says, say so instead of guessing. Do not quote the book or spoil later parts.\n'+QZ.qs.map((q,i)=>'Q'+(i+1)+': '+q+'\nHis answer: '+(ans[i]||'(no answer)')).join('\n')+'\nReply with only JSON: {"score":"one line, e.g. 4 of 5 right, good grip on the plot","feedback":[{"verdict":"Right|Partly right|Missed|Not sure","note":"one or two plain sentences"}],"tip":"one sentence on what to notice when reading tomorrow"}';
+ const prompt='You quizzed '+UN()+' on the novel “'+b.title+'”'+(b.author?' by '+b.author:'')+', pages '+r.from+' to '+r.to+(QZ.part?' (likely '+QZ.part+')':'')+'. Mark his answers kindly but honestly. Where you are not sure what the book says, say so instead of guessing. Do not quote the book or spoil later parts.\n'+QZ.qs.map((q,i)=>'Q'+(i+1)+': '+q+'\nHis answer: '+(ans[i]||'(no answer)')).join('\n')+'\nReply with only JSON: {"score":"one line, e.g. 4 of 5 right, good grip on the plot","feedback":[{"verdict":"Right|Partly right|Missed|Not sure","note":"one or two plain sentences"}],"tip":"one sentence on what to notice when reading tomorrow"}';
  try{const res=await sample.json(prompt,{signal:ctl.signal,cache:false,modelTier:'default'});
   QZ=Object.assign(QZ,{st:'done',score:str(res&&res.score,160),fb:Array.isArray(res&&res.feedback)?res.feedback.slice(0,QZ.qs.length):[],tip:str(res&&res.tip,240)});rQuiz();
   setDay(k,['quiz'],{score:QZ.score,part:QZ.part,at:Date.now()})}
@@ -1149,7 +1262,7 @@ function ctx(k){const s=ST(),d=day(k);
  const logs='water '+(d.water||0)+'/'+(s.waterGoal||8)+'; habits done: '+(Object.keys(d.habits||{}).filter(h=>d.habits[h]).join(', ')||'none')+'; prayers ticked: '+(Object.keys(d.prayers||{}).filter(p=>d.prayers[p]).join(', ')||'none')+'; workout '+((d.workout||{}).done?'done':'not yet')+'; mood '+(d.mood||'not set')+(d.light?'; light day on':'')+'; sleep '+(d.sleep&&d.sleep.h?d.sleep.h+' h':'not logged');
  return {bl,ts,ev:ev.slice(0,60).join('\n'),dl,gl,sk,logs}}
 function cmpPrompt(text){const k=todayK(),c=ctx(k);
- return 'You turn one message from Abdullah into updates for his personal planner app.\n'+nowLine()+'\nPhase: '+(phase(k)==='exam'?'exam season':'after finals')+'.\n\nReply with ONLY a JSON object: {"say":"one short plain sentence, at most 18 words, saying what you did or answering him","actions":[...]}\nRules: use the ids listed below when ticking or moving existing things. Dates are YYYY-MM-DD, times are 24-hour HH:MM. A weekday like "Tue" means the next one on or after the planner\'s today. An exam or paper is add_event with "cat":"study" and "exam":true, 2 to 3 hours long if no end is given. If he describes a rough or bad day, add {"type":"light_day"}. If he only asks a question, answer in "say" with no actions. Never invent things he did not say. Write "say" plainly, no emoji.\n\nAction shapes:\n'+ADOC+'\n\nToday\'s routine blocks (id | time | title):\n'+(c.bl||'none')+'\n\nOpen tasks (id | title | date):\n'+(c.ts||'none')+'\n\nEvents (id | title | date):\n'+(c.ev||'none')+'\n\nDeadlines (id | name | dates | status):\n'+(c.dl||'none')+'\n\nGoals (id | title):\n'+(c.gl||'none')+'\n\nToday\'s skills (id | name):\n'+(c.sk||'none')+'\n\nToday so far: '+c.logs+'\n\nHis message: """'+text.slice(0,1500)+'"""'}
+ return 'You turn one message from '+UN()+' into updates for his personal planner app.\n'+nowLine()+'\nPhase: '+(phase(k)==='exam'?'exam season':'after finals')+'.\n\nReply with ONLY a JSON object: {"say":"one short plain sentence, at most 18 words, saying what you did or answering him","actions":[...]}\nRules: use the ids listed below when ticking or moving existing things. Dates are YYYY-MM-DD, times are 24-hour HH:MM. A weekday like "Tue" means the next one on or after the planner\'s today. An exam or paper is add_event with "cat":"study" and "exam":true, 2 to 3 hours long if no end is given. If he describes a rough or bad day, add {"type":"light_day"}. If he only asks a question, answer in "say" with no actions. Never invent things he did not say. Write "say" plainly, no emoji.\n\nAction shapes:\n'+ADOC+'\n\nToday\'s routine blocks (id | time | title):\n'+(c.bl||'none')+'\n\nOpen tasks (id | title | date):\n'+(c.ts||'none')+'\n\nEvents (id | title | date):\n'+(c.ev||'none')+'\n\nDeadlines (id | name | dates | status):\n'+(c.dl||'none')+'\n\nGoals (id | title):\n'+(c.gl||'none')+'\n\nToday\'s skills (id | name):\n'+(c.sk||'none')+'\n\nToday so far: '+c.logs+'\n\nHis message: """'+text.slice(0,1500)+'"""'}
 let cmpCtl=null;
 async function cmpSubmit(){const inp=$('#cmp'),text=inp.value.trim(),out=$('#cmp-out');if(!text)return;
  if(DICT&&DICT.active())DICT.stop().catch(()=>{});
@@ -1209,7 +1322,7 @@ function coachData(id,k){const s=ST(),c=ctx(k);
  if(id==='life'){const cnt=skillCounts();return 'Today\'s skills:\n'+(c.sk||'none')+'\nTimes practised: '+SKILLS.map(x=>x.n+' '+(cnt[x.id]||0)).join(', ')+'\nMust-knows done: '+Object.values(((S.planner.mustknow||{}).items)||{}).filter(Boolean).length+' of '+MUST.length+'.'}
  return 'Today so far: '+c.logs+'\nOpen tasks:\n'+(c.ts||'none')+'\nGoals:\n'+(c.gl||'none')+'\nDeadlines soon:\n'+dlSoon(k,21).map(x=>x.name+' closes '+x.due).join('\n')}
 function coachRules(co,k){const s=ST(),c=ctx(k);
- return 'You are "'+co.n+'", one of the AI coaches inside Abdullah\'s personal planner app. '+co.role+'\nHow to talk: like a friend texting. Short, under 120 words unless he asks for a full plan. Plain sentences, no headings, no bold, no emoji, no filler such as "Great question" or "I hope this helps". Be honest, even when it is not what he wants to hear. Keep steps small, because he says routine and laziness get in his way.\nLimits: no medical, diet, supplement, dosing, financial or legal advice. Point him to a professional for those.\n'+nowLine()+' Phase: '+(phase(k)==='exam'?'exam season':'after finals')+'.\nAbout him: '+(s.about||'a final-year computer science student in Lahore.')+'\n\nHis routine today (id | time | title):\n'+(c.bl||'none')+'\n\nEvents (id | title | date):\n'+(c.ev||'none')+'\n\nOpen tasks (id | title | date):\n'+(c.ts||'none')+'\n\n'+coachData(co.id,k)+'\n\nIf you suggest concrete changes to his planner, end your message with a line that contains only '+MARK+' followed by a JSON array of actions in these shapes (use only ids shown above; leave this part out when you are only talking; nothing changes until he taps Yes, so propose at most 5):\n'+ADOC}
+ return 'You are "'+co.n+'", one of the AI coaches inside '+UN()+'\'s personal planner app. '+co.role+'\nHow to talk: like a friend texting. Short, under 120 words unless he asks for a full plan. Plain sentences, no headings, no bold, no emoji, no filler such as "Great question" or "I hope this helps". Be honest, even when it is not what he wants to hear. Keep steps small, because he says routine and laziness get in his way.\nLimits: no medical, diet, supplement, dosing, financial or legal advice. Point him to a professional for those.\n'+nowLine()+' Phase: '+(phase(k)==='exam'?'exam season':'after finals')+'.\nAbout him: '+(s.about||'a final-year computer science student in Lahore.')+'\n\nHis routine today (id | time | title):\n'+(c.bl||'none')+'\n\nEvents (id | title | date):\n'+(c.ev||'none')+'\n\nOpen tasks (id | title | date):\n'+(c.ts||'none')+'\n\n'+coachData(co.id,k)+'\n\nIf you suggest concrete changes to his planner, end your message with a line that contains only '+MARK+' followed by a JSON array of actions in these shapes (use only ids shown above; leave this part out when you are only talking; nothing changes until he taps Yes, so propose at most 5):\n'+ADOC}
 async function coachSend(text){text=(text||'').trim();if(!text||coBusy)return;
  if(DICT&&DICT.active())DICT.stop().catch(()=>{});
  const id=coachId,co=COACHES.find(c=>c.id===id),k=todayK();
@@ -1284,9 +1397,9 @@ function lastExamDlg(){const s=ST();openDlg('Last paper',`<label>Date of your la
 function setLastExam(x){const s=strip(S.planner.settings||{});const r=setDoc('planner','settings',Object.assign(s,{lastExam:x}));toast('Last paper set to '+fD(x)+'. The new routine starts '+fD(addD(x,1))+'.',r)}
 function dayDlg(k){const its=dayItems(k);openDlg(fD(k)+' '+pd(k).getFullYear(),(its.length?its.map(it=>chip(it,k)).join(''):'<p class="mute">Nothing here yet.</p>'),null,'<button type="button" class="btn ghost" data-a="task-new" data-k="'+k+'">'+ic('plus')+' Task</button><button type="button" class="btn" data-a="ev-new" data-k="'+k+'">'+ic('plus')+' Event</button>',true)}
 function openSettings(){const s=ST(),p=s.prayers||{};$('#more').hidden=true;
- const body='<h3>Prayer times</h3><div class="two">'+PRAY.map(([k,n])=>'<label>'+n+(k==='fajr'?', optional':'')+'<input type="time" name="p_'+k+'" value="'+esc(p[k]||'')+'"></label>').join('')+'</div><h3>Sleep goal</h3><div class="two"><label>Final bedtime<input type="time" name="bedFinal" value="'+esc(s.bedFinal)+'"></label><label>Final wake-up<input type="time" name="wakeFinal" value="'+esc(s.wakeFinal)+'"></label></div><p class="dim sm">Tonight\'s target comes from the step-by-step plan: '+fTs(sleepTarget(todayK()).bed)+' to '+fTs(sleepTarget(addD(todayK(),1)).wake)+'.</p><h3>Exams</h3><div class="two"><label>Finals start<input type="date" name="examStart" value="'+esc(s.examStart)+'"></label><label>Last paper<input type="date" name="lastExam" value="'+esc(s.lastExam)+'"></label></div><div class="two"><label>Water goal, glasses a day<input type="number" name="waterGoal" min="1" max="20" value="'+esc(s.waterGoal)+'"></label><label>Quran pages a day<input type="number" name="quranGoal" min="1" max="40" value="'+esc(s.quranGoal||4)+'"></label></div><p class="dim sm">Fajr is worked out for Lahore unless you type your mosque\'s time above. During exams the Quran goal is 2 pages.</p><label>What the coaches should know about you<textarea name="about" rows="5" maxlength="1500">'+esc(s.about)+'</textarea></label><h3>Your own AI key</h3>'+(window.claude&&window.claude.use?'<p class="mute sm">Inside Claude this page is not allowed to reach other AI services, so a key does nothing here and Claude is used. Add your key in the offline copy of the planner instead.</p>':'<p class="mute sm">The coach, quiz, drills and long sentences in Tell me your day use this key. It stays on this device only and is never synced. A free Gemini key from Google AI Studio costs nothing; an Anthropic key is paid per use.</p><div class="two"><label>Provider<select name="aip">'+[['','Off'],['groq','Groq'],['gemini','Google Gemini (free tier)'],['anthropic','Anthropic Claude API'],['openai','OpenAI-compatible (Groq, OpenRouter...)']].map(([v,n])=>'<option value="'+v+'"'+(((aiCfg()||{}).p||'')===v?' selected':'')+'>'+n+'</option>').join('')+'</select></label><label>Model<input name="aim" value="'+esc((aiCfg()||{}).model||'')+'" placeholder="openai/gpt-oss-120b for Groq"></label></div><label>API key<input type="password" name="aik" autocomplete="off" value="'+esc((aiCfg()||{}).key||'')+'"></label><label>Base URL (OpenAI-compatible only)<input name="aib" value="'+esc((aiCfg()||{}).base||'')+'" placeholder="https://api.groq.com/openai/v1"></label><div class="row"><button type="button" class="btn ghost" data-a="ai-test">Test the key</button><button type="button" class="btn ghost" data-a="ai-models">List my models</button><span class="mute sm" id="ait"></span></div>')+(window.claude&&window.claude.use?'':'<h3>Sync between your devices</h3><p class="mute sm">Free sync through a private GitHub Gist. Make a GitHub token with only the gist permission, paste it here on each device, and use the same Gist ID on all of them (the first device creates it and shows it here).</p><label>GitHub token<input type="password" name="syt" autocomplete="off" value="'+esc((syCfg()||{}).token||'')+'"></label><label>Gist ID (leave empty on the first device)<input name="syg" value="'+esc((syCfg()||{}).gist||'')+'"></label>'+((syCfg()||{}).last?'<p class="dim sm">Last synced '+new Date(syCfg().last).toLocaleString()+'</p>':''))+'<h3>Backup</h3><div class="row"><button type="button" class="btn ghost" data-a="copy-data">Copy backup</button><button type="button" class="btn ghost" data-a="dl-data">Download backup</button><button type="button" class="btn ghost" data-a="restore">Restore backup</button></div><p class="dim sm">Your planner is saved to your Claude account and syncs between devices. The backup copies everything as text you can keep somewhere safe.</p>';
+ const body=lookHtml(s)+'<h3>Prayer times</h3><div class="two">'+PRAY.map(([k,n])=>'<label>'+n+(k==='fajr'?', optional':'')+'<input type="time" name="p_'+k+'" value="'+esc(p[k]||'')+'"></label>').join('')+'</div><h3>Sleep goal</h3><div class="two"><label>Final bedtime<input type="time" name="bedFinal" value="'+esc(s.bedFinal)+'"></label><label>Final wake-up<input type="time" name="wakeFinal" value="'+esc(s.wakeFinal)+'"></label></div><p class="dim sm">Tonight\'s target comes from the step-by-step plan: '+fTs(sleepTarget(todayK()).bed)+' to '+fTs(sleepTarget(addD(todayK(),1)).wake)+'.</p><h3>Exams</h3><div class="two"><label>Finals start<input type="date" name="examStart" value="'+esc(s.examStart)+'"></label><label>Last paper<input type="date" name="lastExam" value="'+esc(s.lastExam)+'"></label></div><div class="two"><label>Water goal, glasses a day<input type="number" name="waterGoal" min="1" max="20" value="'+esc(s.waterGoal)+'"></label><label>Quran pages a day<input type="number" name="quranGoal" min="1" max="40" value="'+esc(s.quranGoal||4)+'"></label></div><p class="dim sm">Fajr is worked out from your saved location (Lahore if none) unless you type your mosque\'s time above. During exams the Quran goal is 2 pages.</p><label>What the coaches should know about you<textarea name="about" rows="5" maxlength="1500">'+esc(s.about)+'</textarea></label><h3>Your own AI key</h3>'+(window.claude&&window.claude.use?'<p class="mute sm">Inside Claude this page is not allowed to reach other AI services, so a key does nothing here and Claude is used. Add your key in the offline copy of the planner instead.</p>':'<p class="mute sm">The coach, quiz, drills and long sentences in Tell me your day use this key. It stays on this device only and is never synced. A free Gemini key from Google AI Studio costs nothing; an Anthropic key is paid per use.</p><div class="two"><label>Provider<select name="aip">'+[['','Off'],['groq','Groq'],['gemini','Google Gemini (free tier)'],['anthropic','Anthropic Claude API'],['openai','OpenAI-compatible (Groq, OpenRouter...)']].map(([v,n])=>'<option value="'+v+'"'+(((aiCfg()||{}).p||'')===v?' selected':'')+'>'+n+'</option>').join('')+'</select></label><label>Model<input name="aim" value="'+esc((aiCfg()||{}).model||'')+'" placeholder="openai/gpt-oss-120b for Groq"></label></div><label>API key<input type="password" name="aik" autocomplete="off" value="'+esc((aiCfg()||{}).key||'')+'"></label><label>Base URL (OpenAI-compatible only)<input name="aib" value="'+esc((aiCfg()||{}).base||'')+'" placeholder="https://api.groq.com/openai/v1"></label><div class="row"><button type="button" class="btn ghost" data-a="ai-test">Test the key</button><button type="button" class="btn ghost" data-a="ai-models">List my models</button><span class="mute sm" id="ait"></span></div>')+(window.claude&&window.claude.use?'':'<h3>Sync between your devices</h3><p class="mute sm">Free sync through a private GitHub Gist. Make a GitHub token with only the gist permission, paste it here on each device, and use the same Gist ID on all of them (the first device creates it and shows it here).</p><label>GitHub token<input type="password" name="syt" autocomplete="off" value="'+esc((syCfg()||{}).token||'')+'"></label><label>Gist ID (leave empty on the first device)<input name="syg" value="'+esc((syCfg()||{}).gist||'')+'"></label>'+((syCfg()||{}).last?'<p class="dim sm">Last synced '+new Date(syCfg().last).toLocaleString()+'</p>':''))+'<h3>Backup</h3><div class="row"><button type="button" class="btn ghost" data-a="copy-data">Copy backup</button><button type="button" class="btn ghost" data-a="dl-data">Download backup</button><button type="button" class="btn ghost" data-a="restore">Restore backup</button></div><p class="dim sm">Your planner is saved to your Claude account and syncs between devices. The backup copies everything as text you can keep somewhere safe.</p>';
   openDlg('Settings',body,f=>{const cur=strip(S.planner.settings||{});const pr={};PRAY.forEach(([k])=>{if(isT(f['p_'+k]))pr[k]=normT(f['p_'+k])});
-  const nv=Object.assign(cur,{prayers:pr,bedFinal:isT(f.bedFinal)?normT(f.bedFinal):s.bedFinal,wakeFinal:isT(f.wakeFinal)?normT(f.wakeFinal):s.wakeFinal,examStart:isK(f.examStart)?f.examStart:'',lastExam:isK(f.lastExam)?f.lastExam:'',waterGoal:clamp(Math.round(+f.waterGoal)||8,1,20),quranGoal:clamp(Math.round(+f.quranGoal)||4,1,40),about:str(f.about,1500)});
+  const nv=Object.assign(cur,{prayers:pr,bedFinal:isT(f.bedFinal)?normT(f.bedFinal):s.bedFinal,wakeFinal:isT(f.wakeFinal)?normT(f.wakeFinal):s.wakeFinal,examStart:isK(f.examStart)?f.examStart:'',lastExam:isK(f.lastExam)?f.lastExam:'',waterGoal:clamp(Math.round(+f.waterGoal)||8,1,20),quranGoal:clamp(Math.round(+f.quranGoal)||4,1,40),about:str(f.about,1500),name:str(f.name,40),theme:THM.some(t=>t[0]===f.theme)?f.theme:(cur.theme||'aurora'),deen:!!f.deen});if(f.lat!==''&&f.lat!=null&&isFinite(+f.lat)){nv.lat=+f.lat;nv.lng=+f.lng;nv.fajrAuto=true}THP='';
   if(!(window.claude&&window.claude.use)&&'syt' in f){try{const old=syCfg()||{};const gid=(f.syg||'').trim();if(f.syt.trim()){localStorage.setItem(SYK,JSON.stringify({token:f.syt.trim(),gist:gid,last:old.gist===gid?old.last:0}));setTimeout(syncNow,100)}else localStorage.removeItem(SYK)}catch(e){}}
   if(!(window.claude&&window.claude.use)&&'aip' in f){try{if(f.aip&&f.aik)localStorage.setItem(AIK,JSON.stringify({p:f.aip,key:f.aik.trim(),model:str(f.aim,80),base:str(f.aib,200)}));else localStorage.removeItem(AIK)}catch(e){}}
   const r=setDoc('planner','settings',nv);toast('Settings saved.',r)})}
@@ -1384,6 +1497,122 @@ let DESK=null;
 async function initDesk(){try{DESK=window.claude&&window.claude.use?await window.claude.use('desktop'):null}catch(e){DESK=null}
  const bt=$('#inst');if(!DESK||!DESK.install){bt.hidden=true;return}
  try{const s=await DESK.install.state();if(s==='available'){bt.hidden=false;bt.textContent='Install app'}else bt.hidden=true}catch(e){bt.hidden=true}}
+/* ---------- look: themes, motion, home hub, first-run setup ---------- */
+const THM=[['aurora','Aurora','#8b5cf6','#22d3ee'],['ocean','Ocean','#3b82f6','#06b6d4'],['emerald','Emerald','#10b981','#a3e635'],['sunset','Sunset','#f97316','#f43f5e'],['rose','Rose','#ec4899','#a78bfa'],['gold','Gold','#eab308','#f59e0b'],['mono','Mono','#ececec','#6d6d72']];
+let THP='',ENT=null,ENTERED=false;
+const lsGet=k=>{try{return localStorage.getItem(k)}catch(e){return null}};
+const UN=()=>ST().name||'the user';
+const RM=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
+function applyTheme(t){if(!THM.some(x=>x[0]===t))t='aurora';const r=document.documentElement;
+ if(r.dataset.accent!==t){r.dataset.accent=t;const m=document.querySelector('meta[name=theme-color]');if(m)m.content=getComputedStyle(r).getPropertyValue('--bg').trim()||'#09090f'}
+ try{localStorage.setItem(LSK+'theme',t)}catch(e){}}
+function syncTheme(){applyTheme(THP||(S.planner.settings&&S.planner.settings.theme)||lsGet(LSK+'theme')||'aurora')}
+function enterAnim(){if(RM())return;const v=$('#v-'+VIEW);if(!v)return;v.classList.remove('enter');void v.offsetWidth;
+ v.querySelectorAll('.hd,.vh,.card,.tile').forEach((c,i)=>c.style.animationDelay=Math.min(i,14)*45+'ms');
+ v.classList.add('enter');clearTimeout(ENT);ENT=setTimeout(()=>v.classList.remove('enter'),1600)}
+function burst(x,y,n){if(RM())return;const cs=getComputedStyle(document.documentElement),C=['--a1','--a2','--a3'].map(v=>cs.getPropertyValue(v).trim()).concat('#ffffff');
+ for(let i=0;i<(n||18);i++){const p=document.createElement('i');p.className='cf';p.style.left=x+'px';p.style.top=y+'px';p.style.background=C[i%C.length];document.body.appendChild(p);
+  const a=Math.random()*Math.PI*2,d=40+Math.random()*(n>30?220:80),dx=Math.cos(a)*d,dy=Math.sin(a)*d;
+  const an=p.animate([{transform:'translate(-50%,-50%) rotate(0deg)',opacity:1},{transform:'translate(calc(-50% + '+dx+'px),calc(-50% + '+(dy+40)+'px)) rotate('+Math.round(Math.random()*600)+'deg)',opacity:0}],{duration:750+Math.random()*500,easing:'cubic-bezier(.2,.8,.3,1)'});an.onfinish=()=>p.remove()}}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-a][aria-pressed="false"]');if(!b||b.dataset.a==='mood')return;const r=b.getBoundingClientRect();burst(e.clientX||r.left+r.width/2,e.clientY||r.top+r.height/2)},true);
+new MutationObserver(()=>{const c=$('#cere');if(c&&!c.hidden)burst(innerWidth/2,innerHeight/2.4,60)}).observe($('#cere'),{attributes:true,attributeFilter:['hidden']});
+DLG.addEventListener('close',()=>{if(THP){THP='';syncTheme()}});
+function greet(){const h=new Date().getHours(),n=(ST().name||'').split(' ')[0];return (h<5?'Up late':h<12?'Good morning':h<17?'Good afternoon':'Good evening')+(n?', '+esc(n):'')}
+function rHub(k){const el=$('#t-hub');if(!el)return;try{
+ const s=ST(),ws=weekStart(k);let evN=0;for(let i=0;i<7;i++)evN+=evOn(addD(ws,i)).length;
+ const dl=openDl().filter(x=>isK(x.due)&&x.due>=k).sort((a,b)=>a.due<b.due?-1:1)[0];
+ const G=Object.values(S.goals);let gp=0;G.forEach(g=>{const m=g.milestones||[];gp+=m.length?m.filter(x=>x.done).length/m.length:0});gp=G.length?Math.round(gp/G.length*100):0;
+ const sk=skillsFor(k),skd=sk.filter(x=>(day(k).skills||{})[x.id]).length;
+ const nN=Object.values(S.notes).filter(n=>!n.done).length;
+ let md=0,mt=0;try{const st=stats();LAD.forEach(l=>l.m.forEach(m=>{mt++;if((st[m[2]]||0)>=m[3])md++}))}catch(e){}
+ const T=[
+  ['#week','cal','Calendar',evN?pl(evN,'event')+' this week':'Nothing booked this week','var(--k-study)'],
+  ['#deadlines','flag','Deadlines',dl?esc(dl.name||'Deadline')+(diffD(k,dl.due)===0?', due today':', '+pl(diffD(k,dl.due),'day')+' left'):'No open deadlines','var(--k-me)'],
+  ['#goals','target','Goals',G.length?pl(G.length,'goal')+', '+gp+'% of milestones':'Set your first goal','var(--k-career)'],
+  ['#skills','star','Life skills',skd+' of '+sk.length+' drills done today','var(--k-research)'],
+  ['#notes','list','Notes and lists',nN?pl(nN,'open item'):'Lists, ideas, groceries','var(--k-family)'],
+  ['#medals','medal','Medals',md+' of '+mt+' earned','var(--k-prayer)'],
+  ['','chat','Coach','Plan your day or get unstuck','var(--a1)','coach'],
+  ['','gear','Settings','Theme, times, AI key, sync','var(--k-other)','settings']];
+ let nn='';
+ if(k===todayK()){const L=tlItems(k).filter(x=>x.S!=null),m=nowM(),cur=L.filter(x=>x.S<=m&&(x.E>x.S?x.E:x.S+15)>m).pop(),nx=L.find(x=>x.S>m);
+  if(cur||nx){nn='<div class="card nn">'+(cur?'<div class="nn-row"><span class="pulse"></span><div style="flex:1"><span class="mute sm">Now</span><div class="t">'+esc(cur.t)+'</div>'+(cur.E>cur.S?'<div class="prog" style="margin-top:8px;--c:var(--a1)"><i style="width:'+Math.round(clamp((m-cur.S)/(cur.E-cur.S),0,1)*100)+'%"></i></div><span class="dim sm">until '+fTs(hm(cur.E))+', '+(cur.E-m)+' min left</span>':'')+'</div></div>':'')
+   +(nx?'<div class="nn-row"><span class="pulse nx"></span><div><span class="mute sm">Next, in '+(nx.S-m>=60?Math.floor((nx.S-m)/60)+' h ':'')+((nx.S-m)%60?(nx.S-m)%60+' min':'')+'</span><div class="t" style="font-size:15px">'+esc(nx.t)+' <span class="mute" style="font-weight:500">at '+fTs(hm(nx.S))+'</span></div></div></div>':'')+'</div>'}}
+ el.innerHTML='<div style="display:grid;gap:16px">'+nn+'<div class="hub">'+T.map(t=>{const inner='<span class="ti">'+ic(t[1])+'</span><b>'+t[2]+'</b><span class="ts2">'+t[3]+'</span>';
+  return t[0]?'<a class="tile" href="'+t[0]+'" style="--tc:'+t[4]+'">'+inner+'</a>':'<button type="button" class="tile" data-a="'+t[5]+'" style="--tc:'+t[4]+'">'+inner+'</button>'}).join('')+'</div></div>';
+ const pc=$('#cmp-chips [data-t="zuhr and asr done"]');if(pc)pc.hidden=s.deen===false;
+}catch(e){console.error(e);el.innerHTML=''}}
+/* prayer times from a location */
+function solar(k,lat,lng){const d=pd(k),N=Math.round((Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())-Date.UTC(d.getFullYear(),0,0))/864e5),g=2*Math.PI/365*(N-1),R=x=>x*Math.PI/180;
+ const eq=229.18*(0.000075+0.001868*Math.cos(g)-0.032077*Math.sin(g)-0.014615*Math.cos(2*g)-0.040849*Math.sin(2*g));
+ const dec=0.006918-0.399912*Math.cos(g)+0.070257*Math.sin(g)-0.006758*Math.cos(2*g)+0.000907*Math.sin(2*g)-0.002697*Math.cos(3*g)+0.00148*Math.sin(3*g);
+ const la=R(lat),noon=720-4*lng-eq-d.getTimezoneOffset();
+ const H=alt=>Math.acos(clamp((Math.sin(alt)-Math.sin(la)*Math.sin(dec))/(Math.cos(la)*Math.cos(dec)),-1,1))*180/Math.PI;
+ return {fajr:hm(noon-4*H(R(-18))),zuhr:hm(noon+5),asr:hm(noon+4*H(Math.atan(1/(1+Math.tan(Math.abs(la-dec)))))),maghrib:hm(noon+4*H(R(-0.833))+3),isha:hm(noon+4*H(R(-18)))}}
+function getGeo(cb){if(!navigator.geolocation){toast('Location is not available here. Type the times instead.');return}
+ navigator.geolocation.getCurrentPosition(p=>cb(+p.coords.latitude.toFixed(4),+p.coords.longitude.toFixed(4)),()=>toast('Could not get your location. Type the times instead.'),{timeout:12000,maximumAge:864e5})}
+function lookHtml(s){const cur=THP||s.theme||'aurora',has=s.lat!=null&&s.lat!=='';
+ return '<h3>You and your look</h3><label>Your name<input name="name" maxlength="40" value="'+esc(s.name||'')+'" placeholder="What the coach calls you"></label><input type="hidden" name="theme" value="'+esc(cur)+'"><div class="sw">'+THM.map(t=>'<button type="button" class="swb'+(t[0]===cur?' on':'')+'" data-a="theme" data-t="'+t[0]+'"><i style="background:linear-gradient(135deg,'+t[2]+','+t[3]+')"></i>'+t[1]+'</button>').join('')+'</div>'
+ +'<label class="cbx"><input type="checkbox" name="deen"'+(s.deen===false?'':' checked')+'> Show prayer times, Quran, azkar and the Deen card</label>'
+ +'<input type="hidden" name="lat" value="'+esc(has?s.lat:'')+'"><input type="hidden" name="lng" value="'+esc(has?s.lng:'')+'"><div class="row"><button type="button" class="btn ghost" data-a="geo-set">Fill prayer times from my location</button><span class="dim sm" id="geo-l">'+(has?'Location saved for the automatic Fajr time.':'')+'</span></div>'}
+/* first-run setup */
+let ONB={shown:false};
+const OBN=6;
+function showOnb(auto){if(auto&&(ONB.shown||!allConf()))return;
+ ONB={shown:true,st:0,name:'',kind:'study',wake:'06:30',bed:'23:00',gym:'morning',gm:'60',deen:true,pr:{fajr:'',zuhr:'',asr:'',maghrib:'',isha:''},lat:'',lng:'',theme:lsGet(LSK+'theme')||'aurora'};
+ $('#onb').hidden=false;rOnb()}
+function obRead(){$$('#onb [name]').forEach(i=>{const n=i.name;if(n.startsWith('p_'))ONB.pr[n.slice(2)]=i.value;else if(i.type==='checkbox')ONB[n]=i.checked;else ONB[n]=i.value})}
+function obOpt(f,v,ic2,lab,sub){return '<button type="button" class="opt'+(String(ONB[f])===String(v)?' on':'')+'" data-a="ob-opt" data-f="'+f+'" data-v="'+v+'">'+ic(ic2)+'<span>'+lab+(sub?'<br><span class="dim sm" style="font-weight:500">'+sub+'</span>':'')+'</span></button>'}
+function rOnb(){const O=ONB,s=O.st;let h='';
+ if(s===0)h='<div class="hero-ic">'+ic('spark')+'</div><h2>Plan days you actually finish.</h2><p class="mute">A planner that builds your day around sleep, work, prayer and the habits you want, then reshuffles it when life happens.</p><div class="feat"><div>'+ic('clock')+'A timeline that adjusts when you wake late or skip a block</div><div>'+ic('chat')+'Tell it your day in one sentence, by voice or text</div><div>'+ic('star')+'Daily life-skill drills, goals, deadlines and medals</div><div>'+ic('book')+'Optional prayer times, Quran tracker and azkar</div></div>'
+  +'<div class="ob-nav"><button type="button" class="btn ghost" data-a="restore">I have a backup</button><button type="button" class="btn" data-a="ob-next">Set it up, about a minute</button></div>'+(MODE==='local'?'<p class="dim sm" style="margin-top:12px">Using it on another device already? <button type="button" class="lnk" data-a="ob-sync" style="min-height:0;padding:0">Turn on sync</button> instead.</p>':'');
+ else if(s===1)h='<h2>First, who\'s planning?</h2><label>Your first name<input name="name" maxlength="40" value="'+esc(O.name)+'" placeholder="e.g. Sara" autocomplete="given-name"></label><p class="mute" style="margin-top:16px">What fills most of your day?</p><div class="opts">'+obOpt('kind','study','grad','Study','Classes and exams')+obOpt('kind','work','brief','Work','A job or a business')+obOpt('kind','both','people','Both','Studying and working')+'</div>';
+ else if(s===2)h='<h2>Your sleep.</h2><p class="mute">The day is built between these two times. You can change them any time.</p><div class="two"><label>Wake up at<input type="time" name="wake" value="'+esc(O.wake)+'"></label><label>Lights out at<input type="time" name="bed" value="'+esc(O.bed)+'"></label></div>';
+ else if(s===3)h='<h2>Moving your body.</h2><p class="mute">When do you want to train?</p><div class="opts">'+obOpt('gym','morning','sun','Mornings','Right after waking')+obOpt('gym','evening','moon','Evenings','Around 5 pm')+obOpt('gym','none','x','Not now','A short walk instead')+'</div>'+(O.gym!=='none'?'<p class="mute" style="margin-top:16px">How long?</p><div class="opts">'+obOpt('gm','30','clock','30 minutes')+obOpt('gm','45','clock','45 minutes')+obOpt('gm','60','clock','60 minutes')+obOpt('gm','75','clock','75 minutes')+'</div>':'');
+ else if(s===4)h='<h2>Prayer and faith.</h2><p class="mute">Add the five prayers to your timeline, with a Quran tracker, morning and evening azkar and a daily hadith.</p><div class="opts">'+obOpt('deen',true,'check','Yes, add them')+obOpt('deen',false,'x','No, skip this')+'</div>'
+  +(O.deen?'<div class="row" style="margin-top:14px"><button type="button" class="btn ghost" data-a="ob-geo">'+ic('clock')+' Fill times from my location</button></div><div class="two">'+PRAY.map(([k,n])=>'<label>'+n+'<input type="time" name="p_'+k+'" value="'+esc(O.pr[k]||'')+'"></label>').join('')+'</div><p class="dim sm" style="margin-top:8px">Use your mosque\'s times if they differ. Leave any box empty to skip it.</p>':'');
+ else if(s===5)h='<h2>Pick your colours.</h2><p class="mute">Tap one to preview it. You can switch in Settings later.</p><div class="sw">'+THM.map(t=>'<button type="button" class="swb'+(t[0]===O.theme?' on':'')+'" data-a="theme" data-t="'+t[0]+'"><i style="background:linear-gradient(135deg,'+t[2]+','+t[3]+')"></i>'+t[1]+'</button>').join('')+'</div>';
+ else h='<div class="hero-ic">'+ic('check')+'</div><h2>'+(O.name?esc(O.name.split(' ')[0])+', you\'re set.':'You\'re set.')+'</h2><p class="mute">Your day runs from '+fTs(O.wake)+' to '+fTs(O.bed)+(O.gym!=='none'?', with a '+O.gm+'-minute workout in the '+O.gym:'')+(O.deen?', built around your prayers':'')+'. Every block can be moved, shortened or skipped, and the rest of the day adjusts.</p><p class="mute" style="margin-top:10px">Next: add your goals and deadlines, and in Settings paste your own AI key so the coach and quizzes work.</p>';
+ const dots='<div class="ob-dots">'+[...Array(OBN+1)].map((_,i)=>'<i class="'+(i<=s?'on':'')+'"></i>').join('')+'</div>';
+ const nav=s===0?'':'<div class="ob-nav"><button type="button" class="btn ghost" data-a="ob-back">Back</button><button type="button" class="btn" data-a="'+(s===OBN?'ob-done':'ob-next')+'">'+(s===OBN?'Open my planner':'Continue')+'</button></div>';
+ $('#onb .ob').innerHTML=dots+'<div class="ob-step">'+h+nav+'</div>';
+ if(THP!==O.theme){THP=O.theme;syncTheme()}
+ const f=$('#onb input[name]');if(f&&matchMedia('(min-width:760px)').matches)f.focus()}
+function obFinish(){obRead();const O=ONB,k=todayK(),W=tm(O.wake)??390,B=adj(tm(O.bed)??1380),gm=+O.gm||60;
+ const cat=O.kind==='work'?'career':'study',focus=O.kind==='work'?'Deep work':O.kind==='both'?'Focus block':'Study block';
+ const mk=()=>{const out=[];let c=W+15;const add=(id,t,m,c2)=>{if(c+m<=B-30)out.push({id,s:hm(c),e:hm(c+m),t,c:c2});c+=m};
+  if(O.gym==='morning')c+=gm+15;
+  add('brk','Breakfast, phone stays away',20,'other');c+=10;
+  add('f1',focus+' 1: hardest thing first',110,cat);c+=15;
+  add('f2',focus+' 2',90,cat);c+=10;if(12*60+45-c>=45)add('sk','Life-skill drill and a short break',30,'me');c=Math.max(c+10,12*60+45);
+  add('lunch','Lunch and a short rest',45,'other');
+  add('f3',focus+' 3',90,cat);c+=15;
+  if(O.gym==='evening'){c=Math.max(c,17*60);add('gymE','Workout, '+gm+' minutes',gm,'body')}else add('walk','Walk outside, 20 minutes',20,'body');c+=15;
+  add('adm',O.kind==='work'?'Emails, admin and tomorrow\'s plan':'Revise today and plan tomorrow',40,cat);c=Math.max(c+10,19*60+30);
+  add('din','Dinner with family',40,'family');
+  add('rd','Read a book, 30 minutes',30,'me');
+  add('fun','Free time: an episode, a game or friends',60,'me');return out};
+ const R={label:'Your routine',blocks:mk()};if(O.gym==='morning')R.gym={after:15,mins:gm};
+ const E={label:'Exam season',blocks:mk()};if(O.gym==='morning')E.gym={after:15,mins:Math.min(gm,45)};
+ const pr={};if(O.deen)PRAY.forEach(([p])=>{if(isT(O.pr[p]))pr[p]=normT(O.pr[p])});
+ const nm=str(O.name,40),kd={study:'a student',work:'working',both:'studying and working'}[O.kind]||'';
+ const st={name:nm,kind:O.kind,theme:O.theme,deen:!!O.deen,waterGoal:8,prayers:pr,fajrAuto:!!(O.deen&&O.lat!==''),examStart:'',mainExamEnd:'',lastExam:'',ladder:[],bedFinal:normT(O.bed),wakeFinal:normT(O.wake),skillsStart:k,quranGoal:2,quranGoalExam:2,
+  about:(nm?nm+' is ':'The user is ')+kd+'. Wants to wake at '+fTs(O.wake)+' and be asleep by '+fTs(O.bed)+(O.gym!=='none'?', and train in the '+O.gym+' for '+gm+' minutes':'')+'. Prefers small, realistic steps.'};
+ if(O.lat!==''){st.lat=+O.lat;st.lng=+O.lng}
+ const r=[setDoc('planner','routine',{exam:E,after:R}),setDoc('planner','settings',st)];
+ THP='';$('#onb').hidden=true;applyTheme(O.theme);burst(innerWidth/2,innerHeight/3,70);toast('Your planner is ready.',r);scheduleRender();setTimeout(enterAnim,60)}
+Object.assign(A,{
+ theme:b=>{THP=b.dataset.t;$$('.swb').forEach(x=>x.classList.toggle('on',x.dataset.t===THP));const h=$('#dlgf [name=theme]');if(h)h.value=THP;if(!$('#onb').hidden)ONB.theme=THP;applyTheme(THP)},
+ 'geo-set':()=>getGeo((la,ln)=>{const f=n=>$('#dlgf [name='+n+']');if(!f('lat'))return;f('lat').value=la;f('lng').value=ln;const t=solar(todayK(),la,ln);PRAY.forEach(([p])=>{const i=f('p_'+p);if(i)i.value=t[p]});const l=$('#geo-l');if(l)l.textContent='Times filled from your location. Check them against your mosque, then Save.'}),
+ 'ob-geo':()=>{obRead();getGeo((la,ln)=>{ONB.lat=la;ONB.lng=ln;ONB.pr=solar(todayK(),la,ln);rOnb()})},
+ 'ob-next':()=>{obRead();ONB.st=Math.min(OBN,ONB.st+1);rOnb()},
+ 'ob-back':()=>{obRead();ONB.st=Math.max(0,ONB.st-1);rOnb()},
+ 'ob-opt':b=>{obRead();let v=b.dataset.v;if(v==='true')v=true;else if(v==='false')v=false;ONB[b.dataset.f]=v;rOnb()},
+ 'ob-done':()=>obFinish(),
+ 'ob-sync':()=>{$('#onb').hidden=true;openSettings()},
+ onb:()=>showOnb(false)
+});
+
 /* boot */
 $$('[data-i]').forEach(el=>el.insertAdjacentHTML('afterbegin',ic(el.dataset.i)));
 const HOT=window.claude&&window.claude.hot;
