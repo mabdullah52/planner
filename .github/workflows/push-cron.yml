@@ -1,0 +1,49 @@
+name: Niyyah background push
+
+on:
+  schedule:
+    # GitHub's shortest allowed interval is 5 minutes. Scheduled runs are not
+    # guaranteed to fire exactly on time (GitHub may delay or occasionally
+    # skip a run under load) -- treat this as best-effort, not a precise alarm.
+    - cron: '*/5 * * * *'
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+
+concurrency:
+  group: niyyah-push-cron
+  cancel-in-progress: false
+
+jobs:
+  send:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Install dependencies
+        working-directory: scripts
+        run: npm install --omit=dev
+
+      - name: Send due notifications
+        working-directory: scripts
+        env:
+          SYNC_GIST_ID: ${{ secrets.SYNC_GIST_ID }}
+          VAPID_PUBLIC_KEY: ${{ secrets.VAPID_PUBLIC_KEY }}
+          VAPID_PRIVATE_KEY: ${{ secrets.VAPID_PRIVATE_KEY }}
+          VAPID_SUBJECT: ${{ secrets.VAPID_SUBJECT }}
+        run: node send-push.js
+
+      - name: Commit updated dedupe state
+        run: |
+          git config user.name "niyyah-push-bot"
+          git config user.email "actions@users.noreply.github.com"
+          if ! git diff --quiet -- data/push-state.json; then
+            git add data/push-state.json
+            git commit -m "chore: update push dedupe state [skip ci]"
+            git push
+          fi

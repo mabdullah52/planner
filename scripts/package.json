@@ -1,0 +1,10 @@
+{
+  "name": "niyyah-push-cron",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Scheduled background push sender for the Niyyah planner (prayer times + task reminders).",
+  "main": "send-push.js",
+  "dependencies": {
+    "web-push": "^3.6.7"
+  }
+}
