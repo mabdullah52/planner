@@ -150,7 +150,9 @@ service cloud.firestore {
         && request.resource.data.keys().hasOnly(['name', 'points', 'updatedAt'])
         && request.resource.data.name is string
         && request.resource.data.name.size() <= 60
-        && request.resource.data.points is number;
+        && request.resource.data.points is number
+        && request.resource.data.points >= 0
+        && request.resource.data.points <= 1000000;
     }
 
     // Direct messages between two friends. The chat id is the two
