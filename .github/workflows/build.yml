@@ -37,6 +37,8 @@ jobs:
           java-version: 21
       - run: npm install
       - run: npx cap add android
+      - name: Let the app actually ask for location (for live prayer times)
+        run: python3 scripts/add-location-permission.py android/app/src/main/AndroidManifest.xml
       - name: Add the Firebase config so Google Sign-In has something to authenticate against
         run: cp android-app/google-services.json android/app/google-services.json
       - name: Bundle the native Google Sign-In SDK (the plugin leaves it out unless asked)
