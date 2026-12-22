@@ -1907,7 +1907,13 @@ function rCatchHtml(){
 /* ---------- guided tour ---------- */
 const TOUR=[
 {v:'today',sel:'#nav a[data-v="today"]',t:'Today',d:'Your whole day, planned for you. Drag the handle on a block to move it, or tap its name to type an exact time. Everything after it shifts to make room.'},
+{v:'today',sel:'.moods',t:'How today feels',d:'Tap Clear, Cloudy, Heavy or Stormy to log your mood. Pick Heavy or Stormy and a card opens offering to cut today down to three must-dos, with everything else fading or moving to tomorrow, nothing forced.'},
+{v:'today',sel:'.card.mtn',t:'Your climb',d:'Finish tasks today and the dot climbs the trail toward the summit. The line under it is a different quote each day to keep you going.'},
 {v:'today',sel:'#cmp',t:'Tell me your day',d:'Type or say everything that happened in one line, like "drank 3 glasses, zuhr done, read 20 pages". It gets sorted into the right place by itself.'},
+{v:'today',sel:'[data-a="task-new"]',t:'Add a task',d:'Tap + Task for a title, day, time, category and priority. Mark something High priority and it gets a flag and rises to the top of your day until it is done.'},
+{v:'today',sel:'#t-deen .ch h2',t:'Your Deen',d:'An Ayah, a Hadith and a Sunnah each day, azkar, a Quran tracker, and any qada prayers or fasts you still owe, all in one place.'},
+{v:'today',sel:'[data-a="cycle-tog"]',t:'Cycle tracker',d:'Tap Period today whenever your period starts or continues. After a couple of logged cycles it predicts your next one and lets you add those days straight to your qada fasts, so make-up fasts and prayers stay timed correctly.'},
+{v:'today',sel:'[data-a="trivia"]',t:'Guess it',d:'One Islamic trivia question a day, the same for everyone. Answer it for an explanation and a running streak.'},
 {v:'week',sel:'#nav a[data-v="week"]',t:'Calendar',d:'Events, papers and deadlines, by week or by month, in Week or Month view.'},
 {v:'skills',sel:'#nav a[data-v="skills"]',t:'Skills',d:'A short life-skill drill every day, picked for you. Mark it done and a fresh one is ready tomorrow.'},
 {v:'deadlines',sel:'#nav a[data-v="deadlines"]',t:'Deadlines',d:'Every application, scholarship or job and its status, grouped by what is open, waiting or closed.'},
