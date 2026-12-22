@@ -1481,6 +1481,25 @@ function stats(){const s=ST(),g=+s.waterGoal||8,T=todayK(),ks=Object.keys(S.days
  Object.values(S.deadlines).forEach(d=>{if(['submitted','interview','offer','rejected'].includes(d.status))st.apps++;if(d.status==='offer')st.offers++});
  st.books=Object.values(S.notes).filter(n=>n.list==='books'&&n.done).length;
  return st}
+// Points: a weighted count of earned medals (rarer tiers count for more),
+// plus a small amount for completed tasks and applications sent, so the
+// leaderboard reflects both big wins and everyday follow-through.
+function pointsTotal(){
+ const st=stats();let pts=0;const W=[10,25,50,100,250];
+ LAD.forEach(l=>l.m.forEach((m,i)=>{if((st[m[2]]||0)>=m[3])pts+=W[i]}));
+ pts+=Object.values(S.tasks).filter(t=>t.done).length*2;
+ pts+=(st.apps||0)*5;
+ return pts;
+}
+let lastPubPts=null;
+function syncPublicProfile(){
+ if(!dbSignedIn())return;
+ const fb=window.__fb;if(!fb)return;
+ const pts=pointsTotal();
+ if(pts===lastPubPts)return;
+ lastPubPts=pts;
+ try{fb.setDoc(fb.doc(fb.db,'publicProfiles',FBUID),{name:(ST().name||'Friend').slice(0,60),points:pts,updatedAt:Date.now()}).catch(()=>{})}catch(e){}
+}
 const medalHtml=(l,m,i,on,prog)=>'<div class="md'+(on?' on':'')+'" style="--mc:'+RAR[i].c+'"><div class="mdc">'+ic(l.i)+'</div><b>'+esc(m[0])+'</b><span class="dim sm">'+RAR[i].n+'</span><span class="mute sm">'+(on?'Earned':esc(m[1])+(prog?', '+prog:''))+'</span></div>';
 function gardenHtml(){const n=curStreak(),stage=Math.min(6,Math.floor(n/4)),leaves=Math.min(6,Math.floor(n/4)),h=18+stage*10,flower=n>=24;
  let svg='<svg viewBox="0 0 80 100" aria-hidden="true"><ellipse cx="40" cy="92" rx="26" ry="6" fill="var(--w08)"/>'+
@@ -1505,7 +1524,7 @@ function rMedals(){const st=stats();let n=0,tot=0;
  const body=LADS().map(l=>'<div class="lad"><h2>'+esc(l.n)+'</h2><div class="mdg">'+l.m.map((m,i)=>{tot++;const v=st[m[2]]||0,on=v>=m[3];if(on)n++;return medalHtml(l,m,i,on,!on&&m[3]>1&&v?Math.min(v,m[3])+'/'+m[3]:'')}).join('')+'</div></div>').join('');
  $('#v-medals').innerHTML='<div class="vh"><div><p class="mute">Small wins, each one counted</p><h1>Medals</h1></div></div><div class="stat"><div><b>'+n+'</b><span class="mute sm">of '+tot+' earned</span></div><div><b>'+st.skills+'</b><span class="mute sm">skill drills done</span></div><div><b>'+st.gym+'</b><span class="mute sm">workouts</span></div><div><b>'+st.apps+'</b><span class="mute sm">applications sent</span></div></div>'+gardenHtml()+reportHtml()+heatHtml()+body+'<p class="dim sm">A light day never breaks a streak. Missing a day ends a run, but your totals keep counting.</p>'}
 let SEEN=null;
-function checkMedals(celebrate){if(!firstDone||!allConf())return;const st=stats(),e=[];LAD.forEach(l=>l.m.forEach((m,i)=>{if((st[m[2]]||0)>=m[3])e.push(l.id+i)}));
+function checkMedals(celebrate){if(!firstDone||!allConf())return;syncPublicProfile();const st=stats(),e=[];LAD.forEach(l=>l.m.forEach((m,i)=>{if((st[m[2]]||0)>=m[3])e.push(l.id+i)}));
  if(!SEEN){try{const v=localStorage.getItem(LSK+'seen');if(v)SEEN=new Set(JSON.parse(v))}catch(x){}if(!SEEN){SEEN=new Set(e);saveSeen();return}}
  const nw=e.filter(x=>!SEEN.has(x));if(!nw.length)return;nw.forEach(x=>SEEN.add(x));saveSeen();
  if(celebrate){const id=nw[nw.length-1],l=LAD.find(z=>id.startsWith(z.id)&&/^\d+$/.test(id.slice(z.id.length))),i=+id.slice(l.id.length),m=l.m[i];
@@ -1679,11 +1698,94 @@ function chessHtml(){
   +(d.status==='active'?'<div style="margin-top:12px"><button type="button" class="btn ghost sm" data-a="chess-resign">Resign</button></div>':'')
   +'</div>';
 }
+/* ---------- leaderboard + friend chat ----------
+   A friend's points and messages live where they can't block your own
+   read of your own data: /publicProfiles/{uid} (a name + points total
+   the owner publishes) and /chats/{sortedUids}/messages (append-only).
+   Both are single-doc or single-query subscriptions, so each gets the
+   same silent-stall protection the chess board needed: a watchdog poll
+   alongside the live listener that notices a missed update and quietly
+   resubscribes. */
+function watchDoc(ref,onData){
+ const fb=window.__fb;let unsub=null,stop=false,lastKey;
+ const sub=()=>{if(stop)return;if(unsub)try{unsub()}catch(e){}
+  unsub=fb.onSnapshot(ref,snap=>{if(stop)return;const d=snap.exists()?snap.data():null;lastKey=d?d.updatedAt:null;onData(d)},()=>{if(!stop)setTimeout(sub,1000)})};
+ sub();
+ const wd=setInterval(async()=>{
+  if(stop)return;let snap;try{snap=await fb.getDoc(ref)}catch(e){return}
+  if(stop)return;const d=snap.exists()?snap.data():null,key=d?d.updatedAt:null;
+  if(key!==lastKey){lastKey=key;onData(d);sub()}
+ },8000);
+ return ()=>{stop=true;if(unsub)try{unsub()}catch(e){}clearInterval(wd)};
+}
+const FRIEND_SUBS={},FRIEND_PROF={};
+function ensureFriendSubs(){
+ if(!dbSignedIn())return;
+ const fb=window.__fb,ids=Object.keys(strip(S.meta.friends||{}));
+ Object.keys(FRIEND_SUBS).forEach(id=>{if(!ids.includes(id)){FRIEND_SUBS[id]();delete FRIEND_SUBS[id];delete FRIEND_PROF[id]}});
+ ids.forEach(id=>{if(FRIEND_SUBS[id])return;FRIEND_SUBS[id]=watchDoc(fb.doc(fb.db,'publicProfiles',id),d=>{FRIEND_PROF[id]=d;scheduleRender()})});
+}
+function leaderboardHtml(){
+ const friends=strip(S.meta.friends||{}),ids=Object.keys(friends);
+ const rows=[{id:FBUID,name:(ST().name||'You')+' (you)',pts:pointsTotal(),me:true}]
+  .concat(ids.map(id=>({id,name:(friends[id]||{}).name||'Friend',pts:(FRIEND_PROF[id]||{}).points||0})))
+  .sort((a,b)=>b.pts-a.pts);
+ return '<div style="margin-top:14px">'+rows.map((r,i)=>'<div class="row" style="align-items:center;gap:8px;padding:8px 0'+(i?';border-top:1px solid var(--line)':'')+'">'
+  +'<b class="dim sm" style="width:18px">'+(i+1)+'</b><span style="flex:1'+(r.me?';font-weight:600':'')+'">'+esc(r.name)+'</span><b>'+r.pts+'</b>'
+  +(r.me?'':'<button type="button" class="ib" data-a="friend-msg" data-id="'+esc(r.id)+'" aria-label="Message '+esc(r.name)+'" style="width:34px;height:34px">'+ic('chat')+'</button>')
+  +'</div>').join('')+'</div>'}
+let CHAT=null;
+const chatIdFor=uid=>[FBUID,uid].sort().join('_');
+function chatOpen(uid){
+ chatClose();
+ const fb=window.__fb,col=fb.collection(fb.db,'chats',chatIdFor(uid),'messages'),q=fb.query(col,fb.orderBy('at'),fb.limitToLast(200));
+ CHAT={otherUid:uid,msgs:[],unsub:null,watchdog:null};
+ const sub=()=>{
+  if(!CHAT)return;
+  if(CHAT.unsub)try{CHAT.unsub()}catch(e){}
+  CHAT.unsub=fb.onSnapshot(q,snap=>{
+   if(!CHAT)return;
+   CHAT.msgs=snap.docs.map(d=>d.data());
+   scheduleRender();
+   setTimeout(()=>{const el=$('#chat-scroll');if(el)el.scrollTop=el.scrollHeight},30);
+  },()=>{if(CHAT)setTimeout(sub,1000)});
+ };
+ sub();
+ CHAT.watchdog=setInterval(async()=>{
+  if(!CHAT)return;
+  let snap;try{snap=await fb.getDocs(q)}catch(e){return}
+  if(!CHAT)return;
+  const n=snap.docs.length,lastAt=n?snap.docs[n-1].data().at:null;
+  const curN=CHAT.msgs.length,curLastAt=curN?CHAT.msgs[curN-1].at:null;
+  if(n!==curN||lastAt!==curLastAt){CHAT.msgs=snap.docs.map(d=>d.data());scheduleRender();sub()}
+ },6000);
+ scheduleRender();
+ setTimeout(()=>{const el=$('#games-chat');if(el)el.scrollIntoView({behavior:'smooth',block:'start'})},30);
+}
+function chatClose(){if(CHAT){if(CHAT.unsub)try{CHAT.unsub()}catch(e){}if(CHAT.watchdog)clearInterval(CHAT.watchdog)}CHAT=null}
+async function chatSend(text){
+ if(!CHAT||!text.trim())return;
+ const fb=window.__fb,col=fb.collection(fb.db,'chats',chatIdFor(CHAT.otherUid),'messages');
+ try{await fb.addDoc(col,{from:FBUID,text:text.trim().slice(0,2000),at:Date.now()})}
+ catch(e){toast('That message didn\u2019t send \u2014 check your connection.')}
+}
+function chatHtml(){
+ if(!CHAT)return '';
+ const friends=strip(S.meta.friends||{}),name=(friends[CHAT.otherUid]||{}).name||'Friend';
+ return '<div class="card" id="games-chat" style="margin-top:16px">'
+  +'<div class="ch" style="margin:0"><b class="l">'+esc(name)+'</b><button type="button" class="lnk" data-a="chat-exit">Close</button></div>'
+  +'<div id="chat-scroll" style="max-height:320px;overflow-y:auto;margin-top:10px;display:flex;flex-direction:column;gap:6px">'
+  +(CHAT.msgs.length?CHAT.msgs.map(m=>'<div style="max-width:80%;padding:8px 12px;border-radius:12px;'+(m.from===FBUID?'align-self:flex-end;background:var(--a1);color:#fff':'align-self:flex-start;background:var(--w08)')+'">'+esc(m.text)+'</div>').join(''):'<p class="dim sm">No messages yet \u2014 say hi.</p>')
+  +'</div>'
+  +'<form class="inl" data-f="chat" style="margin-top:10px" data-keep><input class="f" name="t" aria-label="Message '+esc(name)+'" placeholder="Write a message" autocomplete="off"><button class="btn" aria-label="Send">'+ic('send')+'</button></form>'
+  +'</div>';
+}
 function gameTile(g,icon,title,desc,ready){
  return '<button type="button" class="card" style="background:none;border:1px solid var(--line);color:inherit;text-align:left;cursor:pointer;width:100%;font:inherit" data-a="'+(ready?'game-open':'game-soon')+'" data-g="'+g+'"><div class="hero-ic" style="margin-bottom:8px">'+ic(icon)+'</div><h2 style="margin:0;font-size:17px">'+esc(title)+'</h2><p class="mute sm" style="margin-top:4px">'+esc(desc)+'</p>'+(ready?'':'<span class="dim sm" style="display:inline-block;margin-top:8px">Coming soon</span>')+'</button>';
 }
 function rGames(){
  const signedIn=dbSignedIn(),friends=strip(S.meta.friends||{}),names=Object.keys(friends),rem=GREM();
+ if(signedIn)ensureFriendSubs();
  let html='<div class="vh"><div><p class="mute">Quiz yourself, or play a classic with a friend</p><h1>'+ic('dice')+' Games</h1></div></div>';
  html+='<div class="card"><div class="ch" style="margin:0"><b class="l">Break reminder</b><button type="button" class="lnk" data-a="game-rem">Change</button></div><p class="mute sm" style="margin-top:6px">'+(rem?('We\u2019ll check in after '+rem+' minutes of play \u2014 you choose whether to stop.'):'Off for now \u2014 we won\u2019t interrupt you.')+'</p></div>';
  if(!signedIn){
@@ -1694,6 +1796,8 @@ function rGames(){
    +'<div class="row" style="margin-top:8px;align-items:center;gap:8px;flex-wrap:nowrap"><code style="font-size:12px;word-break:break-all;background:var(--w08);padding:8px 10px;border-radius:8px;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+esc(FBUID)+'</code><button type="button" class="btn ghost" data-a="code-copy">Copy</button></div>'
    +'<button type="button" class="lnk" style="margin-top:10px" data-a="friend-add">'+ic('plus')+' Add a friend by their code</button>'
    +(names.length?('<div class="pills" style="margin-top:12px">'+names.map(id=>'<span class="pill on" style="--c:var(--a1)"><span>'+esc((friends[id]||{}).name||'Friend')+'</span><button type="button" class="ib" data-a="friend-del" data-id="'+esc(id)+'" aria-label="Remove friend" style="min-height:0;width:20px;height:20px;margin-left:2px">'+ic('x')+'</button></span>').join('')+'</div>'):'<p class="dim sm" style="margin-top:10px">No friends added yet.</p>')
+   +'<h2 style="margin-top:16px;font-size:15px">'+ic('star')+' Points</h2><p class="dim sm" style="margin-top:4px">Medals, completed tasks and applications sent all count. See how you and your friends are doing.</p>'
+   +leaderboardHtml()
    +'</div>';
  }
  html+='<div style="display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));margin-top:16px">'
@@ -1702,7 +1806,7 @@ function rGames(){
   +gameTile('ludo','dice','Ludo','Play a friend online. Coming next.',false)
   +gameTile('carrom','target','Carrom','Play a friend online. Coming next.',false)
   +'</div>';
- $('#v-games').innerHTML=html+quizHtml()+chessHtml();
+ $('#v-games').innerHTML=html+quizHtml()+chessHtml()+chatHtml();
 }
 
 /* ---------- undo, receipts, toast ---------- */
@@ -2103,6 +2207,8 @@ const A={
  'code-copy':()=>{if(!FBUID)return;(navigator.clipboard&&navigator.clipboard.writeText?navigator.clipboard.writeText(FBUID):Promise.reject()).then(()=>toast('Code copied.')).catch(()=>toast('Could not copy \u2014 select and copy it by hand.'))},
  'friend-add':()=>{openDlg('Add a friend','<label>Friend\u2019s code<input name="fcode" autocomplete="off" placeholder="Paste the code they shared"></label><label style="margin-top:10px;display:block">Their name<input name="fname" autocomplete="off" placeholder="e.g. Ahmed"></label>',f=>{const code=(f.fcode||'').trim(),name=(f.fname||'').trim();if(!code||code.length<10){toast('That code looks too short \u2014 ask your friend to double-check it.');return}if(code===FBUID){toast('That\u2019s your own code.');return}const cur=clone(strip(S.meta.friends||{}));cur[code]={name:name||'Friend',since:Date.now()};setDoc('meta','friends',cur);toast('Friend added.')})},
  'friend-del':b=>{const cur=clone(strip(S.meta.friends||{}));delete cur[b.dataset.id];setDoc('meta','friends',cur)},
+ 'friend-msg':b=>chatOpen(b.dataset.id),
+ 'chat-exit':()=>{chatClose();scheduleRender()},
  'game-rem':()=>{const cur=GREM();openDlg('Break reminder','<p class="mute sm">We\u2019ll show a gentle reminder after this much time playing, so a game doesn\u2019t eat your whole evening. You always choose whether to stop or keep going.</p><div class="pills" style="margin-top:10px">'+[0,15,30,60].map(m=>'<button type="button" class="pill'+(cur===m?' on':'')+'" style="--c:var(--a1)" data-a="game-rem-set" data-m="'+m+'">'+(m===0?'Off':m+' min')+'</button>').join('')+'</div>',null,'',true)},
  'game-rem-set':b=>{const m=+b.dataset.m,s=strip(S.planner.settings||{});setDoc('planner','settings',Object.assign(s,{gameReminder:m}));DLG.close();gameTimerStart();toast(m?('We\u2019ll check in after '+m+' minutes.'):'Break reminders are off.');scheduleRender()},
  'game-break-stop':()=>{DLG.close();QUIZ=null;location.hash='#today'},
@@ -2118,7 +2224,8 @@ $('#cmpf').addEventListener('submit',e=>{e.preventDefault();cmpSubmit()});
 $('#cof').addEventListener('submit',e=>{e.preventDefault();coachSend($('#cin').value)});
 document.addEventListener('submit',e=>{const f=e.target;if(!f.dataset||!f.dataset.f)return;e.preventDefault();const v=(f.t&&f.t.value||'').trim();if(!v)return;
  if(f.dataset.f==='note'){setDoc('notes',uid(),{list:UI.list,text:v.slice(0,200),done:false,at:Date.now()});f.t.value='';f.t.blur()}
- if(f.dataset.f==='gs'){applyAct({type:'goal_step',goal:f.dataset.g,text:v},todayK());f.t.value='';f.t.blur()}});
+ if(f.dataset.f==='gs'){applyAct({type:'goal_step',goal:f.dataset.g,text:v},todayK());f.t.value='';f.t.blur()}
+ if(f.dataset.f==='chat'){chatSend(v);f.t.value=''}});
 addEventListener('claude:export',e=>{try{if(VIEW==='deadlines')e.detail.setRows('#dl-list',Object.values(S.deadlines).map(d=>({Name:d.name,Kind:d.kind||'',Opens:d.opens||'',Closes:d.due||'',Status:DLS[d.status||'applying'],Note:d.note||''})))}catch(x){}});
 setInterval(()=>{if(VIEW==='today'&&firstDone&&!typing()&&$('#coach').hidden)scheduleRender()},60000);
 
