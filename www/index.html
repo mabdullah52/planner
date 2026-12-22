@@ -1780,11 +1780,23 @@ function chatHtml(){
   +'<form class="inl" data-f="chat" style="margin-top:10px" data-keep><input class="f" name="t" aria-label="Message '+esc(name)+'" placeholder="Write a message" autocomplete="off"><button class="btn" aria-label="Send">'+ic('send')+'</button></form>'
   +'</div>';
 }
-/* ---------- Ludo (realtime, two players, a shared room code) ----------
-   The track is a 52-cell loop around a 14x14 grid; each player enters 26
-   cells apart (opposite points on the loop) and peels off into their own
-   6-cell home run near where they started. Same gameRooms collection as
-   Chess, told apart by the room's `game` field. */
+/* ---------- Ludo and Carrom share a party-room model ----------
+   Up to 4 players, keyed by a shared room code: /partyRooms/{code}, with
+   a `players` array (join order = seat order = turn order) instead of a
+   fixed creator/opponent pair. See firestore.rules for the join rule. A
+   player who leaves mid-game is marked in `resigned` rather than erased,
+   so seat indices (and so each player's own board colour and track
+   entry point) stay stable for everyone still playing. */
+function partyRoomsCol(){const fb=window.__fb;return fb&&fb.db?fb.collection(fb.db,'partyRooms'):null}
+function partyNextTurn(d,fromUid){
+ const n=d.players.length,i=d.players.indexOf(fromUid),resigned=d.resigned||{};
+ for(let k=1;k<=n;k++){const cand=d.players[(i+k)%n];if(!resigned[cand])return cand}
+ return fromUid;
+}
+/* ---------- Ludo ----------
+   The track is a 52-cell loop around a 14x14 grid; players enter at
+   evenly-spaced points on it and each peels off into their own 6-cell
+   home run near where they started. */
 const LUDO_PATH=(()=>{
  const p=[];
  for(let c=0;c<14;c++)p.push([0,c]);
@@ -1793,6 +1805,8 @@ const LUDO_PATH=(()=>{
  for(let r=12;r>=1;r--)p.push([r,0]);
  return p;
 })();
+const LUDO_SLOTS={2:[0,26],3:[0,13,26],4:[0,13,26,39]};
+const LUDO_COLORS=['var(--a1)','var(--a2)','var(--a3)','#f59e0b'];
 function ludoHomeCells(entry){
  const [r0,c0]=LUDO_PATH[(entry+50)%52],r1=7,c1=7,cells=[];
  for(let i=1;i<=6;i++){const t=i/6;cells.push([Math.round(r0+(r1-r0)*t),Math.round(c0+(c1-c0)*t)])}
@@ -1801,21 +1815,22 @@ function ludoHomeCells(entry){
 let LUDO=null;
 function ludoEntry(){
  if(!dbSignedIn()){toast('Sign in to play online with a friend.');return}
- openDlg('Ludo','<p class="mute sm">Start a new game and share the code with a friend, or join theirs.</p>'
-  +'<div style="margin-top:12px"><button type="button" class="btn" style="width:100%" data-a="ludo-create-go">Start a new game</button></div>'
+ openDlg('Ludo','<p class="mute sm">Start a new game and share the code with up to three friends, or join theirs.</p>'
+  +'<p class="mute sm" style="margin-top:12px">How many players?</p>'
+  +'<div class="pills" style="margin-top:6px">'+[2,3,4].map(n=>'<button type="button" class="pill" style="--c:var(--a1)" data-a="ludo-create-go" data-n="'+n+'">'+n+'</button>').join('')+'</div>'
   +'<div class="row" style="gap:8px;margin-top:16px;align-items:flex-end"><label style="flex:1;margin:0">Join with a code<input name="jcode" id="ludo-jcode" autocomplete="off" placeholder="e.g. A7K3QZ" style="text-transform:uppercase"></label><button type="button" class="btn ghost" data-a="ludo-join-go">Join</button></div>'
   ,null,'',true);
 }
-async function ludoCreate(){
+async function ludoCreate(maxPlayers){
  if(!dbSignedIn()){toast('Sign in to play online with a friend.');return}
- const col=fbRoomsCol();if(!col){toast('Still connecting \u2014 try again in a moment.');return}
+ const col=partyRoomsCol();if(!col){toast('Still connecting \u2014 try again in a moment.');return}
  const fb=window.__fb;
  for(let tries=0;tries<5;tries++){
   const code=roomCode(),ref=fb.doc(col,code);
   let snap;try{snap=await fb.getDoc(ref)}catch(e){toast('Could not reach the game server.');return}
   if(snap.exists())continue;
-  const data={game:'ludo',creatorUid:FBUID,opponentUid:null,status:'waiting',winner:null,
-   turnUid:FBUID,dice:null,tokens:{},createdAt:Date.now(),updatedAt:Date.now()};
+  const data={game:'ludo',creatorUid:FBUID,players:[FBUID],maxPlayers,status:'waiting',winner:null,
+   turnUid:FBUID,dice:null,tokens:{},resigned:{},createdAt:Date.now(),updatedAt:Date.now()};
   data.tokens[FBUID]=[-1,-1,-1,-1];
   try{await fb.setDoc(ref,data)}catch(e){toast('Could not create a room \u2014 try again.');return}
   ludoOpen(code);return;
@@ -1826,22 +1841,23 @@ async function ludoJoin(code){
  code=(code||'').trim().toUpperCase();
  if(!dbSignedIn()){toast('Sign in to play online with a friend.');return}
  if(!code){toast('Enter the code your friend shared.');return}
- const col=fbRoomsCol();if(!col){toast('Still connecting \u2014 try again in a moment.');return}
+ const col=partyRoomsCol();if(!col){toast('Still connecting \u2014 try again in a moment.');return}
  const fb=window.__fb,ref=fb.doc(col,code);
  let snap;try{snap=await fb.getDoc(ref)}catch(e){toast('Could not reach the game server.');return}
  if(!snap.exists()){toast('No room with that code \u2014 check it and try again.');return}
  const d=snap.data();
  if(d.game!=='ludo'){toast('That code is for a different game.');return}
- if(d.creatorUid!==FBUID&&d.opponentUid&&d.opponentUid!==FBUID){toast('That room already has two players.');return}
- if(d.creatorUid!==FBUID&&!d.opponentUid){
-  const tokens=Object.assign({},d.tokens);tokens[FBUID]=[-1,-1,-1,-1];
-  try{await fb.updateDoc(ref,{opponentUid:FBUID,status:'active',tokens,updatedAt:Date.now()})}catch(e){toast('Could not join that room.');return}
- }
+ if(d.players.includes(FBUID)){ludoOpen(code);return}
+ if(d.status!=='waiting'||d.players.length>=d.maxPlayers){toast('That room is already full.');return}
+ const players=d.players.concat([FBUID]),tokens=Object.assign({},d.tokens);tokens[FBUID]=[-1,-1,-1,-1];
+ const patch={players,tokens,updatedAt:Date.now()};
+ if(players.length>=d.maxPlayers){patch.status='active';patch.turnUid=players[0]}
+ try{await fb.updateDoc(ref,patch)}catch(e){toast('Could not join that room.');return}
  ludoOpen(code);
 }
 function ludoOpen(code){
  ludoClose();
- const fb=window.__fb,col=fbRoomsCol();if(!col)return;
+ const fb=window.__fb,col=partyRoomsCol();if(!col)return;
  const ref=fb.doc(col,code);
  LUDO={roomId:code,room:null,unsub:null};
  LUDO.unsub=watchDoc(ref,d=>{
@@ -1853,7 +1869,7 @@ function ludoOpen(code){
  setTimeout(()=>{const el=$('#games-ludo');if(el)el.scrollIntoView({behavior:'smooth',block:'start'})},30);
 }
 function ludoClose(){if(LUDO&&LUDO.unsub)try{LUDO.unsub()}catch(e){}LUDO=null}
-function ludoEntryIdx(d,uid){return uid===d.creatorUid?0:26}
+function ludoEntryIdx(d,uid){const slots=LUDO_SLOTS[d.maxPlayers]||LUDO_SLOTS[2];return slots[d.players.indexOf(uid)]||0}
 function ludoLegalMoves(d,uid,dice){
  const toks=((d.tokens||{})[uid])||[-1,-1,-1,-1],out=[];
  toks.forEach((p,i)=>{
@@ -1866,13 +1882,13 @@ function ludoLegalMoves(d,uid,dice){
 async function ludoRoll(){
  if(!LUDO||!LUDO.room)return;
  const d=LUDO.room;if(d.status!=='active'||d.turnUid!==FBUID||d.dice)return;
- const fb=window.__fb,ref=fb.doc(fbRoomsCol(),LUDO.roomId),dice=1+Math.floor(Math.random()*6);
- const moves=ludoLegalMoves(d,FBUID,dice),oppUid=d.creatorUid===FBUID?d.opponentUid:d.creatorUid;
+ const fb=window.__fb,ref=fb.doc(partyRoomsCol(),LUDO.roomId),dice=1+Math.floor(Math.random()*6);
+ const moves=ludoLegalMoves(d,FBUID,dice),nextUid=partyNextTurn(d,FBUID);
  try{await fb.updateDoc(ref,{dice,updatedAt:Date.now()})}catch(e){return}
  if(!moves.length){
   // nothing playable with this roll -- show it briefly, then hand the turn over
   setTimeout(async()=>{
-   try{await fb.updateDoc(ref,{dice:null,turnUid:oppUid,updatedAt:Date.now()})}catch(e){}
+   try{await fb.updateDoc(ref,{dice:null,turnUid:nextUid,updatedAt:Date.now()})}catch(e){}
   },900);
  }
 }
@@ -1880,64 +1896,80 @@ async function ludoMove(tokenIdx){
  if(!LUDO||!LUDO.room)return;
  const d=LUDO.room;if(d.status!=='active'||d.turnUid!==FBUID||!d.dice)return;
  const moves=ludoLegalMoves(d,FBUID,d.dice);if(!moves.includes(tokenIdx))return;
- const fb=window.__fb,ref=fb.doc(fbRoomsCol(),LUDO.roomId);
+ const fb=window.__fb,ref=fb.doc(partyRoomsCol(),LUDO.roomId);
  const tokens=clone(d.tokens||{});
  const mine=(tokens[FBUID]||[-1,-1,-1,-1]).slice();
  const was=mine[tokenIdx],now=was===-1?0:was+d.dice;
  mine[tokenIdx]=now;tokens[FBUID]=mine;
  let captured=false;
- const oppUid=d.creatorUid===FBUID?d.opponentUid:d.creatorUid;
- if(oppUid&&now<=50){
+ if(now<=50){
   const myGlobal=(ludoEntryIdx(d,FBUID)+now)%52;
-  const safe=myGlobal===0||myGlobal===26;
+  const safe=(LUDO_SLOTS[d.maxPlayers]||LUDO_SLOTS[2]).includes(myGlobal);
   if(!safe){
-   const before=tokens[oppUid]||[-1,-1,-1,-1],theirEntry=ludoEntryIdx(d,oppUid);
-   const after=before.map(p=>p>=0&&p<=50&&(theirEntry+p)%52===myGlobal?-1:p);
-   if(JSON.stringify(after)!==JSON.stringify(before)){tokens[oppUid]=after;captured=true}
+   d.players.forEach(uid=>{
+    if(uid===FBUID)return;
+    const before=tokens[uid]||[-1,-1,-1,-1],theirEntry=ludoEntryIdx(d,uid);
+    const after=before.map(p=>p>=0&&p<=50&&(theirEntry+p)%52===myGlobal?-1:p);
+    if(JSON.stringify(after)!==JSON.stringify(before)){tokens[uid]=after;captured=true}
+   });
   }
  }
  const won=mine.every(p=>p===56);
  const bonus=d.dice===6||captured||won;
  const patch={tokens,dice:null,updatedAt:Date.now()};
  if(won){patch.status='done';patch.winner=FBUID}
- else if(!bonus)patch.turnUid=oppUid;
+ else if(!bonus)patch.turnUid=partyNextTurn(d,FBUID);
  try{await fb.updateDoc(ref,patch)}catch(e){toast('Could not save that move.')}
 }
 async function ludoResign(){
  if(!LUDO||!LUDO.room)return;
- const d=LUDO.room,oppUid=d.creatorUid===FBUID?d.opponentUid:d.creatorUid;
- if(!oppUid)return;
- const fb=window.__fb,ref=fb.doc(fbRoomsCol(),LUDO.roomId);
- try{await fb.updateDoc(ref,{status:'done',winner:oppUid,updatedAt:Date.now()})}catch(e){}
+ const d=LUDO.room,fb=window.__fb,ref=fb.doc(partyRoomsCol(),LUDO.roomId);
+ const resigned=Object.assign({},d.resigned||{});resigned[FBUID]=true;
+ const remaining=d.players.filter(uid=>!resigned[uid]);
+ const patch={resigned,updatedAt:Date.now()};
+ if(remaining.length<=1){patch.status='done';patch.winner=remaining[0]||null}
+ else if(d.turnUid===FBUID){
+  const n=d.players.length,i=d.players.indexOf(FBUID);
+  for(let k=1;k<=n;k++){const cand=d.players[(i+k)%n];if(!resigned[cand]){patch.turnUid=cand;break}}
+  patch.dice=null;
+ }
+ try{await fb.updateDoc(ref,patch)}catch(e){}
 }
 function ludoHtml(){
  if(!LUDO)return '';
  const d=LUDO.room;
  if(!d)return '<div class="card" id="games-ludo" style="margin-top:16px"><p class="mute sm">Connecting to the game\u2026</p></div>';
- const waiting=d.status==='waiting',oppUid=d.creatorUid===FBUID?d.opponentUid:d.creatorUid;
- const myColor=d.creatorUid===FBUID?'var(--a1)':'var(--a2)',theirColor=d.creatorUid===FBUID?'var(--a2)':'var(--a1)';
- const mine=(d.tokens||{})[FBUID]||[-1,-1,-1,-1],theirs=oppUid?((d.tokens||{})[oppUid]||[-1,-1,-1,-1]):[-1,-1,-1,-1];
- const myEntry=ludoEntryIdx(d,FBUID),theirEntry=oppUid?ludoEntryIdx(d,oppUid):-1;
- const myHome=ludoHomeCells(myEntry),theirHome=oppUid?ludoHomeCells(theirEntry):[];
- const cellAt={};
+ const waiting=d.status==='waiting',resigned=d.resigned||{};
+ const myColor=LUDO_COLORS[d.players.indexOf(FBUID)]||LUDO_COLORS[0];
+ const cellAt={},homesByPlayer=[];
  const put=(r,c,html)=>{const k=r+','+c;cellAt[k]=(cellAt[k]||'')+html};
  const dot=color=>'<div style="width:62%;height:62%;border-radius:50%;background:'+color+';border:2px solid rgba(0,0,0,.25)"></div>';
- mine.forEach((p,i)=>{if(p<0||p>56)return;const [r,c]=p<=50?LUDO_PATH[(myEntry+p)%52]:myHome[p-51];put(r,c,'<button type="button" data-a="ludo-tok" data-i="'+i+'" style="all:unset;cursor:pointer;display:flex;align-items:center;justify-content:center;width:100%;height:100%">'+dot(myColor)+'</button>')});
- theirs.forEach(p=>{if(p<0||p>56)return;const [r,c]=p<=50?LUDO_PATH[(theirEntry+p)%52]:theirHome[p-51];put(r,c,dot(theirColor))});
+ d.players.forEach((uid,i)=>{
+  const entry=ludoEntryIdx(d,uid),home=ludoHomeCells(entry),color=LUDO_COLORS[i]||LUDO_COLORS[0];
+  homesByPlayer.push({home,color});
+  const toks=(d.tokens||{})[uid]||[-1,-1,-1,-1];
+  toks.forEach((p,ti)=>{
+   if(p<0||p>56)return;
+   const [r,c]=p<=50?LUDO_PATH[(entry+p)%52]:home[p-51];
+   put(r,c,uid===FBUID?('<button type="button" data-a="ludo-tok" data-i="'+ti+'" style="all:unset;cursor:pointer;display:flex;align-items:center;justify-content:center;width:100%;height:100%">'+dot(color)+'</button>'):dot(color));
+  });
+ });
  let grid='';
  for(let r=0;r<14;r++)for(let c=0;c<14;c++){
   const onLoop=r===0||r===13||c===0||c===13;
-  const inMyHome=myHome.some(([hr,hc])=>hr===r&&hc===c),inTheirHome=theirHome.some(([hr,hc])=>hr===r&&hc===c);
-  const bg=onLoop?'var(--w08)':inMyHome?myColor:inTheirHome?theirColor:'transparent';
-  grid+='<div style="position:relative;aspect-ratio:1;background:'+bg+';opacity:'+(inMyHome||inTheirHome?'.35':'1')+';border:1px solid rgba(255,255,255,.04)">'+(cellAt[r+','+c]||'')+'</div>';
+  const homeOwner=homesByPlayer.find(h=>h.home.some(([hr,hc])=>hr===r&&hc===c));
+  const bg=onLoop?'var(--w08)':homeOwner?homeOwner.color:'transparent';
+  grid+='<div style="position:relative;aspect-ratio:1;background:'+bg+';opacity:'+(homeOwner?'.35':'1')+';border:1px solid rgba(255,255,255,.04)">'+(cellAt[r+','+c]||'')+'</div>';
  }
- const myTurn=d.status==='active'&&d.turnUid===FBUID;
+ const myTurn=d.status==='active'&&d.turnUid===FBUID&&!resigned[FBUID];
+ const mine=(d.tokens||{})[FBUID]||[-1,-1,-1,-1];
  const moves=myTurn&&d.dice?ludoLegalMoves(d,FBUID,d.dice):[];
  const yard=myTurn&&d.dice?mine.map((p,i)=>p===-1?('<button type="button" data-a="ludo-tok" data-i="'+i+'" style="width:30px;height:30px;border-radius:50%;background:'+myColor+';border:2px solid rgba(0,0,0,.25);cursor:pointer"></button>'):'').join(''):'';
  let status;
- if(waiting)status='Share your code below \u2014 waiting for your friend to join.';
- else if(d.status==='done')status=d.winner===FBUID?'You won this one.':'Your friend won this one.';
- else if(!myTurn)status='Waiting for your friend.';
+ if(waiting)status='Share your code below \u2014 waiting for more friends to join ('+d.players.length+' of '+d.maxPlayers+').';
+ else if(d.status==='done')status=d.winner===FBUID?'You won this one.':(d.winner?'Someone else won this one.':'Game over.');
+ else if(resigned[FBUID])status='You left this game.';
+ else if(!myTurn)status='Waiting for the next player.';
  else if(!d.dice)status='Your roll.';
  else if(moves.length)status='Move a token \u2014 you rolled a '+d.dice+'.';
  else status='No move for a '+d.dice+' \u2014 passing the turn\u2026';
@@ -1950,25 +1982,34 @@ function ludoHtml(){
   +(myTurn&&d.status==='active'?('<div style="margin-top:12px;display:flex;gap:10px;align-items:center;justify-content:center">'
    +(d.dice?('<b style="font-size:22px">'+'\u2680\u2681\u2682\u2683\u2684\u2685'[d.dice-1]+'</b>'):'<button type="button" class="btn" data-a="ludo-roll">Roll the dice</button>')
    +'</div>'):'')
-  +(d.status==='active'?'<div style="margin-top:12px;text-align:center"><button type="button" class="btn ghost sm" data-a="ludo-resign">Resign</button></div>':'')
+  +(d.status==='active'&&!resigned[FBUID]?'<div style="margin-top:12px;text-align:center"><button type="button" class="btn ghost sm" data-a="ludo-resign">Resign</button></div>':'')
   +'</div>';
 }
-/* ---------- Carrom (realtime, two players, a shared room code) ----------
+/* ---------- Carrom ----------
    Each shot is simulated client-side (simple circle physics: friction,
    wall bounces, elastic collisions, pocket checks) on the shooter's own
    device, then only the settled result -- final piece positions, score,
    whose turn is next -- is written once to Firestore. A friend watching
    doesn't see the shot animate; they see the board update the moment it
    settles, the same way a turn-based game works without a live feed of
-   every frame. */
+   every frame. Up to 4 players sit on the 4 sides of the board. */
 const CARROM_R=2.3,CARROM_SR=3.1,CARROM_POCKETS=[[8,8],[92,8],[8,92],[92,92]],CARROM_POCKET_R=5.2;
-function carromInitPieces(){
+const CARROM_COLORS=['#f4ead7','#2b2420','#3a6ea5','#2f9e44'],CARROM_SIDES=['b','t','l','r'];
+function carromStrikerPoint(side,t){
+ const v=12+(88-12)*t;
+ if(side==='b')return{x:v,y:92};
+ if(side==='t')return{x:v,y:8};
+ if(side==='l')return{x:8,y:v};
+ return{x:92,y:v};
+}
+function carromInitPieces(maxPlayers){
  const out=[{id:'q',color:'q',x:50,y:50,alive:true}];
  let n=0;
  [[8,6],[16,12]].forEach(([radius,count])=>{
   for(let i=0;i<count;i++){
    const ang=(2*Math.PI*i/count)+(radius===16?Math.PI/12:0);
-   out.push({id:'p'+(n++),color:(i%2===0?'w':'b'),x:50+radius*Math.cos(ang),y:50+radius*Math.sin(ang),alive:true});
+   out.push({id:'p'+n,color:n%maxPlayers,x:50+radius*Math.cos(ang),y:50+radius*Math.sin(ang),alive:true});
+   n++;
   }
  });
  return out;
@@ -2006,21 +2047,22 @@ function carromSimulate(pieces,striker,vx,vy){
 let CARROM=null;
 function carromEntry(){
  if(!dbSignedIn()){toast('Sign in to play online with a friend.');return}
- openDlg('Carrom','<p class="mute sm">Start a new game and share the code with a friend, or join theirs.</p>'
-  +'<div style="margin-top:12px"><button type="button" class="btn" style="width:100%" data-a="carrom-create-go">Start a new game</button></div>'
+ openDlg('Carrom','<p class="mute sm">Start a new game and share the code with up to three friends, or join theirs.</p>'
+  +'<p class="mute sm" style="margin-top:12px">How many players?</p>'
+  +'<div class="pills" style="margin-top:6px">'+[2,3,4].map(n=>'<button type="button" class="pill" style="--c:var(--a1)" data-a="carrom-create-go" data-n="'+n+'">'+n+'</button>').join('')+'</div>'
   +'<div class="row" style="gap:8px;margin-top:16px;align-items:flex-end"><label style="flex:1;margin:0">Join with a code<input name="jcode" id="carrom-jcode" autocomplete="off" placeholder="e.g. A7K3QZ" style="text-transform:uppercase"></label><button type="button" class="btn ghost" data-a="carrom-join-go">Join</button></div>'
   ,null,'',true);
 }
-async function carromCreate(){
+async function carromCreate(maxPlayers){
  if(!dbSignedIn()){toast('Sign in to play online with a friend.');return}
- const col=fbRoomsCol();if(!col){toast('Still connecting \u2014 try again in a moment.');return}
+ const col=partyRoomsCol();if(!col){toast('Still connecting \u2014 try again in a moment.');return}
  const fb=window.__fb;
  for(let tries=0;tries<5;tries++){
   const code=roomCode(),ref=fb.doc(col,code);
   let snap;try{snap=await fb.getDoc(ref)}catch(e){toast('Could not reach the game server.');return}
   if(snap.exists())continue;
-  const data={game:'carrom',creatorUid:FBUID,opponentUid:null,status:'waiting',winner:null,
-   turnUid:FBUID,pieces:carromInitPieces(),scores:{},createdAt:Date.now(),updatedAt:Date.now()};
+  const data={game:'carrom',creatorUid:FBUID,players:[FBUID],maxPlayers,status:'waiting',winner:null,
+   turnUid:FBUID,pieces:carromInitPieces(maxPlayers),scores:{},resigned:{},createdAt:Date.now(),updatedAt:Date.now()};
   try{await fb.setDoc(ref,data)}catch(e){toast('Could not create a room \u2014 try again.');return}
   carromOpen(code);return;
  }
@@ -2030,23 +2072,25 @@ async function carromJoin(code){
  code=(code||'').trim().toUpperCase();
  if(!dbSignedIn()){toast('Sign in to play online with a friend.');return}
  if(!code){toast('Enter the code your friend shared.');return}
- const col=fbRoomsCol();if(!col){toast('Still connecting \u2014 try again in a moment.');return}
+ const col=partyRoomsCol();if(!col){toast('Still connecting \u2014 try again in a moment.');return}
  const fb=window.__fb,ref=fb.doc(col,code);
  let snap;try{snap=await fb.getDoc(ref)}catch(e){toast('Could not reach the game server.');return}
  if(!snap.exists()){toast('No room with that code \u2014 check it and try again.');return}
  const d=snap.data();
  if(d.game!=='carrom'){toast('That code is for a different game.');return}
- if(d.creatorUid!==FBUID&&d.opponentUid&&d.opponentUid!==FBUID){toast('That room already has two players.');return}
- if(d.creatorUid!==FBUID&&!d.opponentUid){
-  try{await fb.updateDoc(ref,{opponentUid:FBUID,status:'active',updatedAt:Date.now()})}catch(e){toast('Could not join that room.');return}
- }
+ if(d.players.includes(FBUID)){carromOpen(code);return}
+ if(d.status!=='waiting'||d.players.length>=d.maxPlayers){toast('That room is already full.');return}
+ const players=d.players.concat([FBUID]);
+ const patch={players,updatedAt:Date.now()};
+ if(players.length>=d.maxPlayers){patch.status='active';patch.turnUid=players[0]}
+ try{await fb.updateDoc(ref,patch)}catch(e){toast('Could not join that room.');return}
  carromOpen(code);
 }
 function carromOpen(code){
  carromClose();
- const fb=window.__fb,col=fbRoomsCol();if(!col)return;
+ const fb=window.__fb,col=partyRoomsCol();if(!col)return;
  const ref=fb.doc(col,code);
- CARROM={roomId:code,room:null,unsub:null,strikerX:50};
+ CARROM={roomId:code,room:null,unsub:null,strikerT:0.5};
  CARROM.unsub=watchDoc(ref,d=>{
   if(!CARROM||CARROM.roomId!==code)return;
   if(!d){toast('That game room was closed.');carromClose();scheduleRender();return}
@@ -2058,35 +2102,40 @@ function carromOpen(code){
 function carromClose(){if(CARROM&&CARROM.unsub)try{CARROM.unsub()}catch(e){}CARROM=null}
 async function carromResign(){
  if(!CARROM||!CARROM.room)return;
- const d=CARROM.room,oppUid=d.creatorUid===FBUID?d.opponentUid:d.creatorUid;
- if(!oppUid)return;
- const fb=window.__fb,ref=fb.doc(fbRoomsCol(),CARROM.roomId);
- try{await fb.updateDoc(ref,{status:'done',winner:oppUid,updatedAt:Date.now()})}catch(e){}
+ const d=CARROM.room,fb=window.__fb,ref=fb.doc(partyRoomsCol(),CARROM.roomId);
+ const resigned=Object.assign({},d.resigned||{});resigned[FBUID]=true;
+ const remaining=d.players.filter(uid=>!resigned[uid]);
+ const patch={resigned,updatedAt:Date.now()};
+ if(remaining.length<=1){patch.status='done';patch.winner=remaining[0]||null}
+ else if(d.turnUid===FBUID){
+  const n=d.players.length,i=d.players.indexOf(FBUID);
+  for(let k=1;k<=n;k++){const cand=d.players[(i+k)%n];if(!resigned[cand]){patch.turnUid=cand;break}}
+ }
+ try{await fb.updateDoc(ref,patch)}catch(e){}
 }
 async function carromShoot(angle,power){
  if(!CARROM||!CARROM.room)return;
  const d=CARROM.room;if(d.status!=='active'||d.turnUid!==FBUID)return;
- const mySide=d.creatorUid===FBUID?92:8,strikerStart={x:CARROM.strikerX,y:mySide};
+ const myIdx=d.players.indexOf(FBUID),side=CARROM_SIDES[myIdx]||'b';
+ const strikerStart=carromStrikerPoint(side,CARROM.strikerT!=null?CARROM.strikerT:0.5);
  const vx=Math.cos(angle)*power,vy=Math.sin(angle)*power;
  const {bodies,pocketed}=carromSimulate(d.pieces||[],strikerStart,vx,vy);
  const strikerFoul=pocketed.includes('s');
- const mine=d.creatorUid===FBUID?'w':'b';
  let gained=0,queenGained=false;
  pocketed.forEach(id=>{
   if(id==='s')return;
   if(id==='q'){queenGained=true;return}
   const piece=(d.pieces||[]).find(p=>p.id===id);
-  if(piece&&piece.color===mine)gained++;
+  if(piece&&piece.color===myIdx)gained++;
  });
  const pieces=(d.pieces||[]).map(p=>{const b=bodies.find(bb=>bb.id===p.id);return b?{id:p.id,color:p.color,x:b.x,y:b.y,alive:b.alive}:p});
  const scores=clone(d.scores||{});
  if(!strikerFoul)scores[FBUID]=(scores[FBUID]||0)+gained+(queenGained?3:0);
- const myColorLeft=pieces.some(p=>p.color===mine&&p.alive);
- const oppUid=d.creatorUid===FBUID?d.opponentUid:d.creatorUid;
+ const myColorLeft=pieces.some(p=>p.color===myIdx&&p.alive);
  const patch={pieces,scores,updatedAt:Date.now()};
  if(!myColorLeft){patch.status='done';patch.winner=FBUID}
- else if(strikerFoul||(!gained&&!queenGained))patch.turnUid=oppUid;
- const fb=window.__fb,ref=fb.doc(fbRoomsCol(),CARROM.roomId);
+ else if(strikerFoul||(!gained&&!queenGained))patch.turnUid=partyNextTurn(d,FBUID);
+ const fb=window.__fb,ref=fb.doc(partyRoomsCol(),CARROM.roomId);
  try{await fb.updateDoc(ref,patch)}catch(e){toast('Could not save that shot.')}
 }
 function carromDraw(ctx,pieces,strikerXY){
@@ -2098,7 +2147,7 @@ function carromDraw(ctx,pieces,strikerXY){
  CARROM_POCKETS.forEach(([px,py])=>{ctx.beginPath();ctx.arc(S(px),S(py),S(CARROM_POCKET_R)*.5,0,7);ctx.fill()});
  pieces.filter(p=>p.alive).forEach(p=>{
   ctx.beginPath();ctx.arc(S(p.x),S(p.y),S(CARROM_R),0,7);
-  ctx.fillStyle=p.color==='w'?'#f4ead7':p.color==='b'?'#2b2420':'#d23b3b';
+  ctx.fillStyle=p.color==='q'?'#d23b3b':(CARROM_COLORS[p.color]||'#999');
   ctx.fill();ctx.strokeStyle='rgba(0,0,0,.5)';ctx.lineWidth=1;ctx.stroke();
  });
  if(strikerXY){
@@ -2109,29 +2158,33 @@ function carromDraw(ctx,pieces,strikerXY){
 function carromMount(){
  if(!CARROM||!CARROM.room)return;
  const cv=$('#carrom-cv');if(!cv)return;
- const d=CARROM.room,baseY=d.creatorUid===FBUID?92:8;
- const myTurn=d.status==='active'&&d.turnUid===FBUID;
- const draw=()=>carromDraw(cv.getContext('2d'),d.pieces||[],myTurn?{x:CARROM.strikerX,y:baseY}:null);
+ const d=CARROM.room,myIdx=d.players.indexOf(FBUID),side=CARROM_SIDES[myIdx]||'b';
+ const myTurn=d.status==='active'&&d.turnUid===FBUID&&!(d.resigned||{})[FBUID];
+ const strikerPt=()=>carromStrikerPoint(side,CARROM.strikerT!=null?CARROM.strikerT:0.5);
+ const draw=()=>carromDraw(cv.getContext('2d'),d.pieces||[],myTurn?strikerPt():null);
  draw();
  if(!myTurn){cv.onpointerdown=cv.onpointermove=cv.onpointerup=null;return}
  let dragging=false;
+ const toUnit=e=>{const r=cv.getBoundingClientRect();return {x:(e.clientX-r.left)/r.width*100,y:(e.clientY-r.top)/r.height*100}};
  cv.onpointerdown=e=>{
-  const r=cv.getBoundingClientRect(),x=(e.clientX-r.left)/r.width*100,y=(e.clientY-r.top)/r.height*100;
-  if(Math.abs(y-baseY)<10){CARROM.strikerX=Math.max(12,Math.min(88,x));draw();return}
+  const p=toUnit(e),sp=strikerPt();
+  const alongBaseline=(side==='b'||side==='t')?Math.abs(p.y-sp.y)<10:Math.abs(p.x-sp.x)<10;
+  if(alongBaseline){
+   const t=(side==='b'||side==='t')?(p.x-12)/76:(p.y-12)/76;
+   CARROM.strikerT=Math.max(0,Math.min(1,t));draw();return;
+  }
   dragging=true;
  };
  cv.onpointermove=e=>{
   if(!dragging)return;
-  const r=cv.getBoundingClientRect(),x=(e.clientX-r.left)/r.width*100,y=(e.clientY-r.top)/r.height*100;
-  draw();
-  const ctx=cv.getContext('2d'),S=v=>v/100*cv.width;
-  ctx.beginPath();ctx.moveTo(S(CARROM.strikerX),S(baseY));ctx.lineTo(S(x),S(y));
+  const p=toUnit(e);draw();
+  const ctx=cv.getContext('2d'),S=v=>v/100*cv.width,sp=strikerPt();
+  ctx.beginPath();ctx.moveTo(S(sp.x),S(sp.y));ctx.lineTo(S(p.x),S(p.y));
   ctx.strokeStyle='rgba(255,255,255,.7)';ctx.lineWidth=2;ctx.stroke();
  };
  cv.onpointerup=e=>{
   if(!dragging)return;dragging=false;
-  const r=cv.getBoundingClientRect(),x=(e.clientX-r.left)/r.width*100,y=(e.clientY-r.top)/r.height*100;
-  const dx=CARROM.strikerX-x,dy=baseY-y,dist=Math.hypot(dx,dy);
+  const p=toUnit(e),sp=strikerPt(),dx=sp.x-p.x,dy=sp.y-p.y,dist=Math.hypot(dx,dy);
   if(dist<3){draw();return}
   const angle=Math.atan2(dy,dx),power=Math.min(dist,40)/40*4.2;
   cv.onpointerdown=cv.onpointermove=cv.onpointerup=null;
@@ -2142,20 +2195,22 @@ function carromHtml(){
  if(!CARROM)return '';
  const d=CARROM.room;
  if(!d)return '<div class="card" id="games-carrom" style="margin-top:16px"><p class="mute sm">Connecting to the game\u2026</p></div>';
- const waiting=d.status==='waiting',oppUid=d.creatorUid===FBUID?d.opponentUid:d.creatorUid;
- const myTurn=d.status==='active'&&d.turnUid===FBUID,mine=d.creatorUid===FBUID?'w':'b',scores=d.scores||{};
+ const waiting=d.status==='waiting',resigned=d.resigned||{};
+ const myTurn=d.status==='active'&&d.turnUid===FBUID&&!resigned[FBUID],scores=d.scores||{};
  let status;
- if(waiting)status='Share your code below \u2014 waiting for your friend to join.';
- else if(d.status==='done')status=d.winner===FBUID?'You won this one.':'Your friend won this one.';
+ if(waiting)status='Share your code below \u2014 waiting for more friends to join ('+d.players.length+' of '+d.maxPlayers+').';
+ else if(d.status==='done')status=d.winner===FBUID?'You won this one.':(d.winner?'Someone else won this one.':'Game over.');
+ else if(resigned[FBUID])status='You left this game.';
  else if(myTurn)status='Your shot \u2014 drag back from the striker to aim, then release.';
- else status='Waiting for your friend\u2019s shot.';
+ else status='Waiting for the next shot.';
+ const scoreRows=d.players.map((uid,i)=>'<span class="sm">'+(uid===FBUID?'You':'Player '+(i+1))+': <b>'+(scores[uid]||0)+'</b></span>').join('');
  return '<div class="card" id="games-carrom" style="margin-top:16px">'
   +'<div class="ch" style="margin:0"><b class="l">Carrom</b><button type="button" class="lnk" data-a="carrom-exit">Leave</button></div>'
   +(waiting?'<div class="row" style="margin-top:8px;align-items:center;gap:8px"><code style="font-size:13px;background:var(--w08);padding:6px 10px;border-radius:8px">'+esc(CARROM.roomId)+'</code><button type="button" class="btn ghost" data-a="code-copy-room-carrom">Copy code</button></div>':'')
   +'<p class="mute sm" style="margin-top:8px">'+esc(status)+'</p>'
-  +'<div class="row" style="justify-content:center;gap:18px;margin:6px 0"><span class="sm">You ('+(mine==='w'?'light':'dark')+'): <b>'+(scores[FBUID]||0)+'</b></span>'+(oppUid?('<span class="sm">Friend: <b>'+(scores[oppUid]||0)+'</b></span>'):'')+'</div>'
+  +'<div class="row" style="justify-content:center;gap:14px;margin:6px 0;flex-wrap:wrap">'+scoreRows+'</div>'
   +'<canvas id="carrom-cv" width="360" height="360" style="width:100%;max-width:360px;display:block;margin:0 auto;border-radius:8px;touch-action:none"></canvas>'
-  +(d.status==='active'?'<div style="margin-top:12px;text-align:center"><button type="button" class="btn ghost sm" data-a="carrom-resign">Resign</button></div>':'')
+  +(d.status==='active'&&!resigned[FBUID]?'<div style="margin-top:12px;text-align:center"><button type="button" class="btn ghost sm" data-a="carrom-resign">Resign</button></div>':'')
   +'</div>';
 }
 function gameTile(g,icon,title,desc,ready){
@@ -2181,8 +2236,8 @@ function rGames(){
  html+='<div style="display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));margin-top:16px">'
   +gameTile('quiz','star','Islamic Quiz','A quick quiz on the Quran, prophets and the pillars.',true)
   +gameTile('chess','knight','Chess','Play a friend online with a room code.',true)
-  +gameTile('ludo','dice','Ludo','Play a friend online with a room code.',true)
-  +gameTile('carrom','target','Carrom','Play a friend online with a room code.',true)
+  +gameTile('ludo','dice','Ludo','Play 2-4 friends online with a room code.',true)
+  +gameTile('carrom','target','Carrom','Play 2-4 friends online with a room code.',true)
   +'</div>';
  $('#v-games').innerHTML=html+quizHtml()+chessHtml()+ludoHtml()+carromHtml()+chatHtml();
  carromMount();
@@ -2576,14 +2631,14 @@ const A={
   if(CHESS.selected===sq){CHESS.selected=null;scheduleRender();return}
   const from=CHESS.selected;CHESS.selected=null;chessMove(from,sq)},
  'code-copy-room':()=>{if(!CHESS)return;(navigator.clipboard&&navigator.clipboard.writeText?navigator.clipboard.writeText(CHESS.roomId):Promise.reject()).then(()=>toast('Code copied.')).catch(()=>toast('Could not copy \u2014 select and copy it by hand.'))},
- 'ludo-create-go':()=>{DLG.close();ludoCreate()},
+ 'ludo-create-go':b=>{DLG.close();ludoCreate(+b.dataset.n)},
  'ludo-join-go':()=>{const el=$('#ludo-jcode'),code=el?el.value:'';DLG.close();ludoJoin(code)},
  'ludo-roll':()=>ludoRoll(),
  'ludo-tok':b=>ludoMove(+b.dataset.i),
  'ludo-resign':()=>ludoResign(),
  'ludo-exit':()=>{ludoClose();scheduleRender()},
  'code-copy-room-ludo':()=>{if(!LUDO)return;(navigator.clipboard&&navigator.clipboard.writeText?navigator.clipboard.writeText(LUDO.roomId):Promise.reject()).then(()=>toast('Code copied.')).catch(()=>toast('Could not copy \u2014 select and copy it by hand.'))},
- 'carrom-create-go':()=>{DLG.close();carromCreate()},
+ 'carrom-create-go':b=>{DLG.close();carromCreate(+b.dataset.n)},
  'carrom-join-go':()=>{const el=$('#carrom-jcode'),code=el?el.value:'';DLG.close();carromJoin(code)},
  'carrom-resign':()=>carromResign(),
  'carrom-exit':()=>{carromClose();scheduleRender()},
