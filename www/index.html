@@ -1495,6 +1495,121 @@ function quizHtml(){
  const q=QUIZ.qs[QUIZ.i],picked=QUIZ.picked;
  return '<div class="card" id="games-quiz" style="margin-top:16px"><div class="ch" style="margin:0"><b class="l">Islamic Quiz</b><span class="dim sm">Question '+(QUIZ.i+1)+' of '+QUIZ.qs.length+'</span></div><p style="margin-top:10px">'+esc(q.q)+'</p><div class="opts">'+q.o.map((opt,i)=>{const cls=picked==null?'':(i===q.a?' ok':(i===picked?' no':''));return '<button type="button" class="opt'+cls+'" data-a="quiz-opt" data-i="'+i+'"'+(picked!=null?' disabled':'')+'>'+esc(opt)+'</button>'}).join('')+'</div>'+(picked!=null?('<p class="dim sm" style="margin-top:8px">'+(picked===q.a?'Correct. ':'Not quite. ')+esc(q.x)+'</p><div class="row" style="margin-top:10px"><button type="button" class="btn" data-a="quiz-next">'+(QUIZ.i+1>=QUIZ.qs.length?'See my score':'Next question')+'</button></div>'):'<p class="dim sm" style="margin-top:8px">One wrong turn won\u2019t end it \u2014 just pick your best answer.</p>')+'</div>';
 }
+/* ---------- chess (realtime, two players, a shared room code) ----------
+   Rooms live in a top-level Firestore collection, /gameRooms/{code}, not
+   under either player's own account -- see firestore.rules. The code
+   itself is the only way in: listing rooms is denied, so nobody can browse
+   or guess their way into someone else's game. */
+const CODE_CHARS='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const roomCode=()=>{let s='';for(let i=0;i<6;i++)s+=CODE_CHARS[Math.floor(Math.random()*CODE_CHARS.length)];return s};
+const PIECE_CH={p:'\u265F',n:'\u265E',b:'\u265D',r:'\u265C',q:'\u265B',k:'\u265A',P:'\u2659',N:'\u2658',B:'\u2657',R:'\u2656',Q:'\u2655',K:'\u2654'};
+let CHESS=null;
+function fbRoomsCol(){const fb=window.__fb;return fb&&fb.db?fb.collection(fb.db,'gameRooms'):null}
+async function loadChessLib(){if(window.Chess)return window.Chess;const m=await import('https://cdn.jsdelivr.net/npm/chess.js@1/+esm');window.Chess=m.Chess;return m.Chess}
+async function chessCreate(){
+ if(!dbSignedIn()){toast('Sign in to play online with a friend.');return}
+ const col=fbRoomsCol();if(!col){toast('Still connecting \u2014 try again in a moment.');return}
+ const fb=window.__fb;
+ try{await loadChessLib()}catch(e){toast('Could not load the chess engine \u2014 check your connection and try again.');return}
+ for(let tries=0;tries<5;tries++){
+  const code=roomCode(),ref=fb.doc(col,code);
+  let snap;try{snap=await fb.getDoc(ref)}catch(e){toast('Could not reach the game server.');return}
+  if(snap.exists())continue;
+  const data={game:'chess',creatorUid:FBUID,opponentUid:null,fen:new window.Chess().fen(),turnUid:FBUID,status:'waiting',winner:null,createdAt:Date.now(),updatedAt:Date.now()};
+  try{await fb.setDoc(ref,data)}catch(e){toast('Could not create a room \u2014 try again.');return}
+  chessOpen(code);return;
+ }
+ toast('Could not create a room \u2014 try again.');
+}
+async function chessJoin(code){
+ code=(code||'').trim().toUpperCase();
+ if(!dbSignedIn()){toast('Sign in to play online with a friend.');return}
+ if(!code){toast('Enter the code your friend shared.');return}
+ const col=fbRoomsCol();if(!col){toast('Still connecting \u2014 try again in a moment.');return}
+ const fb=window.__fb,ref=fb.doc(col,code);
+ let snap;try{snap=await fb.getDoc(ref)}catch(e){toast('Could not reach the game server.');return}
+ if(!snap.exists()){toast('No room with that code \u2014 check it and try again.');return}
+ const d=snap.data();
+ if(d.creatorUid!==FBUID&&d.opponentUid&&d.opponentUid!==FBUID){toast('That room already has two players.');return}
+ try{await loadChessLib()}catch(e){toast('Could not load the chess engine \u2014 check your connection and try again.');return}
+ if(d.creatorUid!==FBUID&&!d.opponentUid){
+  try{await fb.updateDoc(ref,{opponentUid:FBUID,status:'active',updatedAt:Date.now()})}catch(e){toast('Could not join that room.');return}
+ }
+ chessOpen(code);
+}
+function chessOpen(code){
+ chessClose();
+ const fb=window.__fb,col=fbRoomsCol();if(!col)return;
+ const ref=fb.doc(col,code);
+ CHESS={roomId:code,chess:new window.Chess(),room:null,selected:null};
+ CHESS.unsub=fb.onSnapshot(ref,snap=>{
+  if(!CHESS||CHESS.roomId!==code)return;
+  if(!snap.exists()){toast('That game room was closed.');chessClose();scheduleRender();return}
+  const d=snap.data();CHESS.room=d;CHESS.selected=null;
+  try{CHESS.chess.load(d.fen)}catch(e){}
+  scheduleRender();
+ },()=>toast('Lost connection to the game.'));
+ gameTimerStart();location.hash='#games';scheduleRender();
+ setTimeout(()=>{const el=$('#games-chess');if(el)el.scrollIntoView({behavior:'smooth',block:'start'})},30);
+}
+function chessClose(){if(CHESS&&CHESS.unsub)CHESS.unsub();CHESS=null}
+async function chessMove(from,to){
+ if(!CHESS||!CHESS.room)return;
+ const d=CHESS.room;
+ if(d.status!=='active'||d.turnUid!==FBUID)return;
+ let mv;try{mv=CHESS.chess.move({from,to,promotion:'q'})}catch(e){mv=null}
+ if(!mv){scheduleRender();return}
+ const nextTurnUid=d.creatorUid===FBUID?d.opponentUid:d.creatorUid;
+ const over=CHESS.chess.isGameOver();
+ const mySide=d.creatorUid===FBUID?'w':'b';
+ const winner=over?(CHESS.chess.isDraw()?'draw':(mySide==='w'?d.creatorUid:d.opponentUid)):null;
+ const fb=window.__fb,col=fbRoomsCol();
+ try{await fb.updateDoc(fb.doc(col,CHESS.roomId),{fen:CHESS.chess.fen(),turnUid:nextTurnUid,status:over?'done':'active',winner,updatedAt:Date.now()})}
+ catch(e){toast('That move didn\u2019t save \u2014 check your connection.')}
+}
+async function chessResign(){
+ if(!CHESS||!CHESS.room)return;
+ const d=CHESS.room,otherUid=d.creatorUid===FBUID?d.opponentUid:d.creatorUid;
+ if(!otherUid)return;
+ const fb=window.__fb,col=fbRoomsCol();
+ try{await fb.updateDoc(fb.doc(col,CHESS.roomId),{status:'done',winner:otherUid,updatedAt:Date.now()})}catch(e){}
+}
+function chessEntry(){
+ if(!dbSignedIn()){toast('Sign in to play online with a friend.');return}
+ openDlg('Chess','<p class="mute sm">Start a new game and share the code with a friend, or join theirs.</p>'
+  +'<div style="margin-top:12px"><button type="button" class="btn" style="width:100%" data-a="chess-create-go">Start a new game</button></div>'
+  +'<div class="row" style="gap:8px;margin-top:16px;align-items:flex-end"><label style="flex:1;margin:0">Join with a code<input name="jcode" id="chess-jcode" autocomplete="off" placeholder="e.g. A7K3QZ" style="text-transform:uppercase"></label><button type="button" class="btn ghost" data-a="chess-join-go">Join</button></div>'
+  ,null,'',true);
+}
+function chessHtml(){
+ if(!CHESS)return '';
+ const d=CHESS.room;
+ if(!d)return '<div class="card" id="games-chess" style="margin-top:16px"><p class="mute sm">Connecting to the game\u2026</p></div>';
+ const mySide=d.creatorUid===FBUID?'w':'b',board=CHESS.chess.board(),waiting=d.status==='waiting';
+ const myTurn=d.status==='active'&&d.turnUid===FBUID;
+ let rows='';
+ for(let r=0;r<8;r++){
+  let cells='';
+  for(let f=0;f<8;f++){
+   const rr=mySide==='b'?7-r:r,ff=mySide==='b'?7-f:f;
+   const sq=board[rr][ff],file='abcdefgh'[ff],rank=8-rr,name=file+rank,dark=(rr+ff)%2===1,sel=CHESS.selected===name;
+   const ch=sq?PIECE_CH[sq.color==='w'?sq.type.toUpperCase():sq.type]:'';
+   cells+='<button type="button" data-a="chess-sq" data-sq="'+name+'" style="aspect-ratio:1;display:flex;align-items:center;justify-content:center;font-size:26px;line-height:1;border:none;cursor:pointer;padding:0;background:'+(sel?'var(--a1)':dark?'var(--w08)':'transparent')+'">'+ch+'</button>';
+  }
+  rows+='<div style="display:grid;grid-template-columns:repeat(8,1fr)">'+cells+'</div>';
+ }
+ let status;
+ if(waiting)status='Share your code below \u2014 waiting for your friend to join.';
+ else if(d.status==='done')status=d.winner==='draw'?'Game over \u2014 a draw.':(d.winner===FBUID?'You won this one.':'Your friend won this one.');
+ else status=myTurn?'Your move.':'Waiting for your friend\u2019s move.';
+ return '<div class="card" id="games-chess" style="margin-top:16px">'
+  +'<div class="ch" style="margin:0"><b class="l">Chess</b><button type="button" class="lnk" data-a="chess-exit">Leave</button></div>'
+  +(waiting?'<div class="row" style="margin-top:8px;align-items:center;gap:8px"><code style="font-size:13px;background:var(--w08);padding:6px 10px;border-radius:8px">'+esc(CHESS.roomId)+'</code><button type="button" class="btn ghost" data-a="code-copy-room">Copy code</button></div>':'')
+  +'<p class="mute sm" style="margin-top:8px">'+esc(status)+'</p>'
+  +'<div style="display:grid;max-width:360px;margin:10px auto 0;border:1px solid var(--line);border-radius:8px;overflow:hidden">'+rows+'</div>'
+  +(d.status==='active'?'<div style="margin-top:12px"><button type="button" class="btn ghost sm" data-a="chess-resign">Resign</button></div>':'')
+  +'</div>';
+}
 function gameTile(g,icon,title,desc,ready){
  return '<button type="button" class="card" style="background:none;border:1px solid var(--line);color:inherit;text-align:left;cursor:pointer;width:100%;font:inherit" data-a="'+(ready?'game-open':'game-soon')+'" data-g="'+g+'"><div class="hero-ic" style="margin-bottom:8px">'+ic(icon)+'</div><h2 style="margin:0;font-size:17px">'+esc(title)+'</h2><p class="mute sm" style="margin-top:4px">'+esc(desc)+'</p>'+(ready?'':'<span class="dim sm" style="display:inline-block;margin-top:8px">Coming soon</span>')+'</button>';
 }
@@ -1514,11 +1629,11 @@ function rGames(){
  }
  html+='<div style="display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));margin-top:16px">'
   +gameTile('quiz','star','Islamic Quiz','A quick quiz on the Quran, prophets and the pillars.',true)
-  +gameTile('chess','knight','Chess','Play a friend online. Coming next.',false)
+  +gameTile('chess','knight','Chess','Play a friend online with a room code.',true)
   +gameTile('ludo','dice','Ludo','Play a friend online. Coming next.',false)
   +gameTile('carrom','target','Carrom','Play a friend online. Coming next.',false)
   +'</div>';
- $('#v-games').innerHTML=html+quizHtml();
+ $('#v-games').innerHTML=html+quizHtml()+chessHtml();
 }
 
 /* ---------- undo, receipts, toast ---------- */
@@ -1900,7 +2015,17 @@ const A={
  'day-open':b=>dayDlg(b.dataset.k),'dlg-x':()=>DLG.close(),'copy-data':()=>copyData(),'dl-data':()=>dlData(),restore:()=>restoreDlg(),
  'medal-ok':()=>{$('#cere').hidden=true},
  install:()=>{if(!DESK||!DESK.install)return;Promise.resolve(DESK.install.request()).then(()=>initDesk()).catch(()=>toast('Install did not finish. Try again from the Claude desktop app.'))},
- 'game-open':b=>{if(b.dataset.g==='quiz')startQuiz()},
+ 'game-open':b=>{if(b.dataset.g==='quiz')startQuiz();if(b.dataset.g==='chess')chessEntry()},
+ 'chess-create-go':()=>{DLG.close();chessCreate()},
+ 'chess-join-go':()=>{const el=$('#chess-jcode'),code=el?el.value:'';DLG.close();chessJoin(code)},
+ 'chess-sq':b=>{if(!CHESS||!CHESS.room)return;const d=CHESS.room;if(d.status!=='active'||d.turnUid!==FBUID)return;
+  const mySide=d.creatorUid===FBUID?'w':'b',sq=b.dataset.sq;
+  if(!CHESS.selected){const piece=CHESS.chess.get(sq);if(piece&&piece.color===mySide){CHESS.selected=sq;scheduleRender()}return}
+  if(CHESS.selected===sq){CHESS.selected=null;scheduleRender();return}
+  const from=CHESS.selected;CHESS.selected=null;chessMove(from,sq)},
+ 'code-copy-room':()=>{if(!CHESS)return;(navigator.clipboard&&navigator.clipboard.writeText?navigator.clipboard.writeText(CHESS.roomId):Promise.reject()).then(()=>toast('Code copied.')).catch(()=>toast('Could not copy \u2014 select and copy it by hand.'))},
+ 'chess-exit':()=>{chessClose();scheduleRender()},
+ 'chess-resign':()=>{chessResign()},
  'game-soon':()=>toast('Building this one next \u2014 check back soon.'),
  'quiz-opt':b=>{if(!QUIZ||QUIZ.picked!=null)return;const i=+b.dataset.i;QUIZ.picked=i;if(i===QUIZ.qs[QUIZ.i].a)QUIZ.score++;scheduleRender()},
  'quiz-next':()=>{if(!QUIZ)return;QUIZ.i++;QUIZ.picked=null;scheduleRender()},
