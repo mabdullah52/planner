@@ -974,6 +974,7 @@ const allConf=()=>MODE==='local'||COLS.every(c=>conf[c]);
    means a trial's real start date survives a reinstall (it lives in the account,
    not the browser). See backend/firebase/README.md. */
 let FBUID=null;
+let CONNECTING=false;
 function fsAdapter(uid){
  const fb=window.__fb,{db,collection,doc,setDoc:fsSet,deleteDoc,onSnapshot}=fb;
  return {collection(name){
@@ -1006,12 +1007,14 @@ async function tryFirebaseDb(){
 }
 function mkFbDb(user){FBUID=user.uid;return fsAdapter(user.uid)}
 async function connect(){
+ if(MODE==='db'||CONNECTING)return;
+ CONNECTING=true;
  setSync('loading');
  loadT=setTimeout(()=>{if(!firstDone){firstDone=true;render()}if(!allConf())setSync('slow')},10000);
  let db=null;
  try{db=window.claude&&window.claude.use?await window.claude.use('db'):null}catch(e){db=null}
  if(!db)try{db=await tryFirebaseDb()}catch(e){db=null}
- if(!db){MODE='local';loadLocal();if(window.__SEED&&!Object.keys(S.planner).length){const sd=window.__SEED;COLS.forEach(c=>{if(sd[c]){S[c]={};Object.keys(sd[c]).forEach(id=>S[c][id]=Object.assign({},sd[c][id],{id}));saveLocal(c)}})}clearTimeout(loadT);firstDone=true;setSync('local');render();checkMedals(false);if(syCfg())syncNow();return}
+ if(!db){MODE='local';CONNECTING=false;loadLocal();if(window.__SEED&&!Object.keys(S.planner).length){const sd=window.__SEED;COLS.forEach(c=>{if(sd[c]){S[c]={};Object.keys(sd[c]).forEach(id=>S[c][id]=Object.assign({},sd[c][id],{id}));saveLocal(c)}})}clearTimeout(loadT);firstDone=true;setSync('local');render();checkMedals(false);if(syCfg())syncNow();return}
  if(FBUID){const migKey='p27:migrated:'+FBUID;try{
   if(!localStorage.getItem(migKey)){
    loadLocal();
@@ -2306,7 +2309,7 @@ function rLic(){const st=licState(),chip=$('#lic-chip'),lk=$('#lock');
 async function licRecheck(){if(!saleOn()||dbSignedIn())return;const l=licGet();if(!l||!l.ok||Date.now()-(l.chk||0)<14*864e5)return;
  try{const r=await licVerify(l.key,false);if(r.ok){l.chk=Date.now();localStorage.setItem(LICK,JSON.stringify(l))}else if(/refund|not found|disabled/i.test(r.msg)){localStorage.removeItem(LICK);rLic()}}catch(e){}}
 Object.assign(A,{
- 'acct-google':async b=>{b.disabled=true;try{const fb=window.__fb;await fb.signInWithPopup(fb.auth,new fb.GoogleAuthProvider())}catch(e){rAcct('Sign-in did not go through. Try again.')}finally{b.disabled=false}},
+ 'acct-google':async b=>{b.disabled=true;try{const fb=window.__fb;await fb.signInWithPopup(fb.auth,new fb.GoogleAuthProvider());$('#acct').hidden=true;FBSKIP=false;connect();scheduleRender()}catch(e){rAcct('Sign-in did not go through. Try again.')}finally{b.disabled=false}},
  'acct-skip':()=>{$('#acct').hidden=true;FBSKIP=true;connect()}
 });
 Object.assign(A,{
