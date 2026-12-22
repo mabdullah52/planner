@@ -1877,7 +1877,7 @@ const TOUR=[
 {v:'week',sel:'#nav a[data-v="week"]',t:'Calendar',d:'Events, papers and deadlines, by week or by month, in Week or Month view.'},
 {v:'skills',sel:'#nav a[data-v="skills"]',t:'Skills',d:'A short life-skill drill every day, picked for you. Mark it done and a fresh one is ready tomorrow.'},
 {v:'deadlines',sel:'#nav a[data-v="deadlines"]',t:'Deadlines',d:'Every application, scholarship or job and its status, grouped by what is open, waiting or closed.'},
-{v:'today',sel:'#nav .more',t:'More',d:'Goals, Notes and Medals live here: targets you are working toward, quick lists, and every badge you have earned.'},
+{v:'today',sel:['#nav .more','#nav a[data-v="goals"]'],t:'Goals, Notes and Medals',d:'Tap More on a phone, or see them straight in the sidebar on a bigger screen: targets you are working toward, quick lists, and every badge you have earned.'},
 {v:'today',sel:'[data-a="coach"][data-i="chat"]',t:'Your coach',d:'A short word of advice any time, from five coaches: deen, sleep, fitness, study and career.'},
 {v:'today',sel:'#mode-tg',t:'Light or dark',d:'Switch the whole look between light and dark any time.'},
 {v:'today',sel:'[data-a="settings"]',t:'Settings',d:'Your name, prayer times, sleep goal, colours and backup, all in one place.'}
@@ -1888,7 +1888,8 @@ function tourEnd(){$('#tour').classList.remove('show');TOUR_I=-1}
 function tourNext(step){TOUR_I+=step;if(TOUR_I<0)TOUR_I=0;if(TOUR_I>=TOUR.length){tourEnd();return}tourGo()}
 function tourGo(){const s=TOUR[TOUR_I];if(location.hash.slice(1)!==s.v)location.hash='#'+s.v;
  requestAnimationFrame(()=>requestAnimationFrame(tourPos))}
-function tourPos(){if(TOUR_I<0)return;const s=TOUR[TOUR_I],el=document.querySelector(s.sel);
+function tourPos(){if(TOUR_I<0)return;const s=TOUR[TOUR_I],sels=Array.isArray(s.sel)?s.sel:[s.sel];
+ let el=null;for(const sel of sels){const e=document.querySelector(sel);if(e&&e.offsetWidth>0&&e.offsetHeight>0){el=e;break}}
  if(!el){tourNext(1);return}
  el.scrollIntoView({block:'center'});
  const card=$('#tour-card');card.style.opacity='0';
