@@ -963,7 +963,7 @@ function setP(o,p,v){let a=o;for(let i=0;i<p.length-1;i++){if(a[p[i]]==null||typ
 function setDay(k,p,v){const cur=clone(strip(day(k)));const prev=getP(cur,p);setP(cur,p,v);put('days',k,cur);return {c:'days',id:k,p,prev:prev===undefined?undefined:clone({v:prev}).v}}
 function setDoc(c,id,data){const prev=S[c][id]?strip(S[c][id]):null;put(c,id,data);return {c,id,prev}}
 function undoRec(r){if(r.p){const cur=clone(strip(S[r.c][r.id]||{}));setP(cur,r.p,r.prev);put(r.c,r.id,cur)}else put(r.c,r.id,r.prev)}
-const DEF={waterGoal:8,prayers:{},jamaat:{},alarm:{on:false,jamaat:true,p:{fajr:1,zuhr:1,asr:1,maghrib:1,isha:1}},examStart:'',mainExamEnd:'',lastExam:'',ladder:[],bedFinal:'23:00',wakeFinal:'06:00',about:'',skillsStart:'',gender:''};
+const DEF={waterGoal:8,prayers:{},jamaat:{},alarm:{on:false,jamaat:true,p:{fajr:1,zuhr:1,asr:1,maghrib:1,isha:1}},examStart:'',mainExamEnd:'',lastExam:'',ladder:[],bedFinal:'23:00',wakeFinal:'06:00',about:'',skillsStart:'',gender:'',askedV2:false};
 const ST=()=>Object.assign({},DEF,S.planner.settings?strip(S.planner.settings):{});
 
 /* ---------- GitHub Gist sync (only when not inside Claude) ---------- */
@@ -1130,7 +1130,8 @@ function rToday(){
  if(!S.planner.settings&&!Object.keys(S.goals).length){$('#t-head').innerHTML='<div class="card ask"><h2>Welcome</h2><p class="mute" style="margin-top:6px">Set up your planner in about a minute, or bring in a backup you already have.</p><div class="row" style="margin-top:12px"><button type="button" class="btn" data-a="onb">Set it up</button><button type="button" class="btn ghost" data-a="restore">Restore backup</button></div></div>';['#t-hub','#t-exam','#t-first','#t-light','#t-tl','#t-w','#t-sk','#t-dl','#t-jr','#t-in','#t-deen','#t-book'].forEach(s=>{const e=$(s);if(e)e.innerHTML=''});setTimeout(()=>showOnb(true),0);return}
  const k=todayK(),d=day(k),dd=pd(k),real=dk(new Date());
  const moods=MOODS.map(([m,n])=>'<button type="button" class="mood'+(d.mood===m?' on':'')+'" data-a="mood" data-m="'+m+'" aria-pressed="'+(d.mood===m)+'">'+ic(m)+'<span>'+n+'</span></button>').join('');
- $('#t-head').innerHTML='<div class="hd"><div><p class="greet">'+greet()+'</p><p class="mute">'+DL[wd(k)]+(k!==real?', still counts as today until 4 am':'')+'</p><h1 class="big">'+dd.getDate()+' '+ML[dd.getMonth()]+'</h1><p class="phase">'+esc(phaseLine(k))+'</p>'+hij(k)+'</div><div style="display:grid;gap:12px;justify-items:end">'+scoreHtml(k)+'<div class="moods" role="group" aria-label="How does today feel?">'+moods+'</div></div></div>';
+ const catchHtml=(!ST().askedV2||CATCH.justSaved)?rCatchHtml():'';
+ $('#t-head').innerHTML=catchHtml+'<div class="hd"><div><p class="greet">'+greet()+'</p><p class="mute">'+DL[wd(k)]+(k!==real?', still counts as today until 4 am':'')+'</p><h1 class="big">'+dd.getDate()+' '+ML[dd.getMonth()]+'</h1><p class="phase">'+esc(phaseLine(k))+'</p>'+hij(k)+'</div><div style="display:grid;gap:12px;justify-items:end">'+scoreHtml(k)+'<div class="moods" role="group" aria-label="How does today feel?">'+moods+'</div></div></div>';
  rHub(k);rExam(k);rFirst(k);rLight(k);rDeen(k);rBook(k);rTL(k);rW(k);rSkPrev(k);rDlSoon(k);rJournal(k);rInbox(k);
 }
 function hij(k){if(ST().deen===false)return '';try{return '<p class="dim sm" style="margin-top:4px">'+new Intl.DateTimeFormat('en-u-ca-islamic-umalqura',{day:'numeric',month:'long',year:'numeric'}).format(pd(k))+' (approximate)</p>'}catch(e){return ''}}
@@ -1865,11 +1866,21 @@ function obFinish(){obRead();const O=ONB,k=todayK(),W=tm(O.wake)??390,B=adj(tm(O
  const E={label:'Exam season',blocks:mk()};if(O.gym==='morning')E.gym={after:15,mins:Math.min(gm,45)};
  O.deen=!!O.deen;const pr={};if(O.deen)PRAY.forEach(([p])=>{if(isT(O.pr[p]))pr[p]=normT(O.pr[p])});
  const nm=str(O.name,40),kd={study:'a student',work:'working',both:'studying and working'}[O.kind]||'';
- const st={name:nm,kind:O.kind,gender:['male','female'].includes(O.gender)?O.gender:'',theme:O.theme,deen:!!O.deen,waterGoal:8,prayers:pr,fajrAuto:!!(O.deen&&O.lat!==''),examStart:'',mainExamEnd:'',lastExam:'',ladder:[],bedFinal:normT(O.bed),wakeFinal:normT(O.wake),skillsStart:k,quranGoal:2,quranGoalExam:2,
+ const st={name:nm,kind:O.kind,gender:['male','female'].includes(O.gender)?O.gender:'',askedV2:true,theme:O.theme,deen:!!O.deen,waterGoal:8,prayers:pr,fajrAuto:!!(O.deen&&O.lat!==''),examStart:'',mainExamEnd:'',lastExam:'',ladder:[],bedFinal:normT(O.bed),wakeFinal:normT(O.wake),skillsStart:k,quranGoal:2,quranGoalExam:2,
   about:(nm?nm+' is ':'The user is ')+kd+'. Wants to wake at '+fTs(O.wake)+' and be asleep by '+fTs(O.bed)+(O.gym!=='none'?', and train in the '+O.gym+' for '+gm+' minutes':'')+'. Prefers small, realistic steps.'};
  if(O.lat!==''){st.lat=+O.lat;st.lng=+O.lng}if(O.gym!=='none')st.split=splitFromPre(O.split);
  const r=[setDoc('planner','routine',{exam:E,after:R}),setDoc('planner','settings',st)];
  THP='';$('#onb').hidden=true;applyTheme(O.theme);burst(innerWidth/2,innerHeight/3,70);toast('Your planner is ready.',r);scheduleRender();setTimeout(enterAnim,60)}
+/* ---------- catch-up: gender + gym for existing users ---------- */
+let CATCH={gender:'',gym:'',gm:'60',split:'ppl',justSaved:false};
+function ctOpt(f,v,ic2,lab,sub){return '<button type="button" class="opt'+(String(CATCH[f])===String(v)?' on':'')+'" data-a="ct-opt" data-f="'+f+'" data-v="'+v+'">'+ic(ic2)+'<span>'+lab+(sub?'<br><span class="dim sm" style="font-weight:500">'+sub+'</span>':'')+'</span></button>'}
+function rCatchHtml(){
+ if(CATCH.justSaved)return '<div class="card ask" style="margin-bottom:14px"><h2>Thanks.</h2><p class="mute" style="margin-top:6px">You can change either any time in Settings.</p><div class="row" style="margin-top:12px"><button type="button" class="btn" data-a="ct-tour">Take the 2-minute tour</button><button type="button" class="btn ghost" data-a="ct-dismiss">Not now</button></div></div>';
+ return '<div class="card ask" style="margin-bottom:14px"><h2>Two quick things</h2><p class="mute" style="margin-top:6px">So Niyyah shows you the right features. Ten seconds, and you can change either any time in Settings.</p>'
+  +'<p class="mute" style="margin-top:16px">Gender</p><div class="opts">'+ctOpt('gender','female','people','Female')+ctOpt('gender','male','people','Male')+ctOpt('gender','','x','Prefer not to say')+'</div>'
+  +'<p class="mute" style="margin-top:16px">Do you go to the gym?</p><div class="opts">'+ctOpt('gym','morning','sun','Mornings')+ctOpt('gym','evening','moon','Evenings')+ctOpt('gym','none','x','No, not for me')+'</div>'
+  +(CATCH.gym&&CATCH.gym!=='none'?'<p class="mute" style="margin-top:16px">How long?</p><div class="opts">'+ctOpt('gm','30','clock','30 minutes')+ctOpt('gm','45','clock','45 minutes')+ctOpt('gm','60','clock','60 minutes')+ctOpt('gm','75','clock','75 minutes')+'</div><p class="mute" style="margin-top:16px">Your split. You can edit it any time.</p><div class="opts">'+Object.entries(GPRE).map(([k2,v2])=>ctOpt('split',k2,'dumb',v2.n)).join('')+'</div>':'')
+  +'<div class="row" style="margin-top:16px"><button type="button" class="btn ghost" data-a="ct-skip">Skip for now</button><button type="button" class="btn" data-a="ct-save">Save</button></div></div>'}
 /* ---------- guided tour ---------- */
 const TOUR=[
 {v:'today',sel:'#nav a[data-v="today"]',t:'Today',d:'Your whole day, planned for you. Drag the handle on a block to move it, or tap its name to type an exact time. Everything after it shifts to make room.'},
@@ -1910,6 +1921,11 @@ Object.assign(A,{
  'ob-done':()=>obFinish(),
  'ob-tour':()=>{obFinish();setTimeout(tourStart,250)},
  'tour-start':()=>tourStart(),'tour-next':()=>tourNext(1),'tour-back':()=>tourNext(-1),'tour-skip':()=>tourEnd(),
+ 'ct-opt':b=>{let v=b.dataset.v;CATCH[b.dataset.f]=v;scheduleRender()},
+ 'ct-save':()=>{const s=strip(S.planner.settings||{}),patch={gender:['male','female'].includes(CATCH.gender)?CATCH.gender:'',askedV2:true};if(CATCH.gym==='morning'||CATCH.gym==='evening')patch.split=splitFromPre(CATCH.split||'ppl');setDoc('planner','settings',Object.assign(s,patch));CATCH.justSaved=true;scheduleRender()},
+ 'ct-skip':()=>{const s=strip(S.planner.settings||{});setDoc('planner','settings',Object.assign(s,{askedV2:true}));CATCH.justSaved=true;scheduleRender()},
+ 'ct-tour':()=>{CATCH.justSaved=false;tourStart()},
+ 'ct-dismiss':()=>{CATCH.justSaved=false;scheduleRender()},
  'ob-sync':()=>{$('#onb').hidden=true;openSettings()},
  onb:()=>showOnb(false)
 });
