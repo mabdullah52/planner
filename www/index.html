@@ -2009,6 +2009,21 @@ const LICK=LSK+'lic',FSTK=LSK+'first';
 const licGet=()=>{try{return JSON.parse(localStorage.getItem(LICK)||'null')}catch(e){return null}};
 const saleOn=()=>!!SALE.product&&!(window.claude&&window.claude.use);
 function trialLeft(){let f=+lsGet(FSTK);if(!f){f=Date.now();try{localStorage.setItem(FSTK,String(f))}catch(e){}}return Math.max(0,SALE.trialDays-Math.floor((Date.now()-f)/864e5))}
+/* ---------- trial guard: remembers a device's real trial start even across a reinstall ----------
+   Set TG_URL once you've deployed backend/trial-guard (Cloudflare Worker). Until then this is a
+   silent no-op and the trial behaves exactly as before (resettable by clearing site data). */
+const TG_URL='';
+async function fpHash(){try{
+ const raw=[navigator.userAgent,screen.width+'x'+screen.height,navigator.hardwareConcurrency||'',navigator.language,Intl.DateTimeFormat().resolvedOptions().timeZone||''].join('|');
+ const buf=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(raw));
+ return [...new Uint8Array(buf)].map(b=>b.toString(16).padStart(2,'0')).join('')}catch(e){return null}}
+async function syncTrialGuard(){if(!TG_URL||!('crypto' in window)||!crypto.subtle)return;try{
+ const fp=await fpHash();if(!fp)return;
+ let local=+lsGet(FSTK);if(!local){local=Date.now();try{localStorage.setItem(FSTK,String(local))}catch(e){}}
+ const r=await fetch(TG_URL,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({fp,clientFirst:local})});
+ if(!r.ok)return;const j=await r.json();
+ if(j&&Number.isFinite(j.first)&&j.first<local){try{localStorage.setItem(FSTK,String(j.first))}catch(e){}rLic();scheduleRender()}
+}catch(e){}}
 async function licVerify(key,inc){const b=new URLSearchParams({product_id:SALE.product,license_key:key,increment_uses_count:inc?'true':'false'});
  const r=await fetch('https://api.gumroad.com/v2/licenses/verify',{method:'POST',headers:{'content-type':'application/x-www-form-urlencoded'},body:b.toString()});
  let j={};try{j=await r.json()}catch(e){}
@@ -2033,7 +2048,7 @@ Object.assign(A,{
 });
 function rLicForce(){const lk=$('#lock');lk.querySelector('.ob').innerHTML='<h2>Unlock the full app</h2><p class="mute">Your trial has '+pl(trialLeft(),'day')+' left. Enter your license key now so it never stops.</p><label>License key<input id="lic-k" autocomplete="off"></label><p class="mute sm" id="lic-m" style="margin-top:8px"></p><div class="ob-nav"><button type="button" class="btn ghost" data-a="lic-close">Later</button>'+(SALE.buy?'<a class="btn ghost" href="'+esc(SALE.buy)+'" target="_blank" rel="noopener">Buy a key</a>':'')+'<button type="button" class="btn" data-a="lic-go">Unlock</button></div>'}
 A['lic-close']=()=>{$('#lock').hidden=true};
-setTimeout(()=>{rLic();licRecheck()},50);setInterval(rLic,3600e3);
+setTimeout(()=>{rLic();licRecheck();syncTrialGuard()},50);setInterval(rLic,3600e3);
 
 /* boot */
 $$('[data-i]').forEach(el=>el.insertAdjacentHTML('afterbegin',ic(el.dataset.i)));

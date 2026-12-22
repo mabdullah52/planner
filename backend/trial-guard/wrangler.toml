@@ -1,0 +1,10 @@
+name = "niyyah-trial-guard"
+main = "worker.js"
+compatibility_date = "2024-09-01"
+
+# After creating a KV namespace in the Cloudflare dashboard (or with
+# `wrangler kv namespace create TRIAL_KV`), put its id here, or just bind it
+# through the dashboard's Quick Edit UI if you deploy that way instead.
+# [[kv_namespaces]]
+# binding = "TRIAL_KV"
+# id = "REPLACE_WITH_YOUR_NAMESPACE_ID"
