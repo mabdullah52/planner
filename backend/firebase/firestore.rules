@@ -19,9 +19,22 @@ service cloud.firestore {
     }
 
     // Ordinary data: days, tasks, settings, goals, etc. Owner-only.
-    match /users/{uid}/{collection}/{docId} {
-      allow read, write: if signedIn(uid)
-        && !(collection == 'meta' && (docId == 'trial' || docId == 'license'));
+    //
+    // The app subscribes to each collection as a whole (onSnapshot on the
+    // collection, not a single doc), which is a `list` operation -- and
+    // `list` has to be granted at the collection path itself, nested around
+    // the document-level rule below it, not as a separate sibling `match`
+    // block one level down. Two sibling blocks with overlapping/prefix
+    // paths left `list` unresolved even though this exact line was present
+    // as its own top-level block -- nesting is the form Firestore actually
+    // resolves unambiguously.
+    match /users/{uid}/{collection} {
+      allow list: if signedIn(uid);
+
+      match /{docId} {
+        allow get, write: if signedIn(uid)
+          && !(collection == 'meta' && (docId == 'trial' || docId == 'license'));
+      }
     }
 
     // Trial start: create once, never update, never delete. The timestamp
