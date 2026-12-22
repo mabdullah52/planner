@@ -1027,9 +1027,10 @@ async function connect(){
   }
  }catch(e){}}
  DB=db;MODE='db';
- const colRetries={};
+ const colRetries={},colUnsub={};
  const subscribeCol=c=>{
-  try{db.collection(c).onSnapshot(snap=>{
+  if(colUnsub[c])try{colUnsub[c]()}catch(e){}
+  try{colUnsub[c]=db.collection(c).onSnapshot(snap=>{
    const m={};snap.docs.forEach(d=>{if(d.exists)m[d.id]=Object.assign({},d.data(),{id:d.id})});
    S[c]=m;ready[c]=true;colRetries[c]=0;if(!snap.metadata.fromCache)conf[c]=true;
    if(!firstDone&&COLS.every(x=>ready[x]))firstDone=true;
@@ -1051,6 +1052,21 @@ async function connect(){
   })}catch(e){ready[c]=true;conf[c]=true}
  };
  COLS.forEach(subscribeCol);
+ // Belt-and-braces: a listener can occasionally just go quiet -- neither a
+ // snapshot nor an error ever arrives for it -- and the retry above only
+ // triggers on an actual error, so a silently-stuck listener would leave
+ // the badge on "Still connecting" forever with no way to notice. Sweep
+ // for any collection that still hasn't confirmed a live server snapshot
+ // a few times, tearing down and re-subscribing each one fresh; give up
+ // after half a minute so this doesn't run forever on a real outage.
+ let watchdogSweeps=0;
+ const watchdog=setInterval(()=>{
+  if(MODE!=='db'){clearInterval(watchdog);return}
+  if(allConf()){clearInterval(watchdog);return}
+  watchdogSweeps++;
+  COLS.filter(c=>!conf[c]).forEach(subscribeCol);
+  if(watchdogSweeps>=6)clearInterval(watchdog);
+ },8000);
 }
 const Q={};
 function put(c,id,data){
