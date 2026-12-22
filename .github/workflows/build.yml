@@ -37,10 +37,41 @@ jobs:
           java-version: 21
       - run: npm install
       - run: npx cap add android
+      - name: Add the Firebase config so Google Sign-In has something to authenticate against
+        run: cp android-app/google-services.json android/app/google-services.json
+      - name: Decode the release signing keystore
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          if [ -z "$ANDROID_KEYSTORE_BASE64" ]; then
+            echo "ANDROID_KEYSTORE_BASE64 secret isn't set yet -- falling back to an ad-hoc debug keystore for this build."
+            echo "has_release_keystore=false" >> "$GITHUB_ENV"
+          else
+            echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > android/app/release.keystore
+            echo "has_release_keystore=true" >> "$GITHUB_ENV"
+          fi
+      - name: Wire up release signing
+        if: env.has_release_keystore == 'true'
+        run: python3 scripts/wire-android-signing.py android/app/build.gradle
       - run: npx capacitor-assets generate --android --iconBackgroundColor '#0c0c0d' --splashBackgroundColor '#0c0c0d' || echo "icon step skipped"
       - run: npx cap sync android
-      - run: cd android && chmod +x gradlew && ./gradlew assembleDebug --no-daemon
-      - run: cp android/app/build/outputs/apk/debug/app-debug.apk niyyah.apk
+      - name: Build release APK (signed, once the keystore secrets are in place)
+        if: env.has_release_keystore == 'true'
+        env:
+          ANDROID_KEYSTORE_PATH: release.keystore
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: cd android && chmod +x gradlew && ./gradlew assembleRelease --no-daemon
+      - name: Build debug APK (no release keystore configured yet)
+        if: env.has_release_keystore != 'true'
+        run: cd android && chmod +x gradlew && ./gradlew assembleDebug --no-daemon
+      - name: Collect the built APK
+        run: |
+          if [ "$has_release_keystore" = "true" ]; then
+            cp android/app/build/outputs/apk/release/app-release.apk niyyah.apk
+          else
+            cp android/app/build/outputs/apk/debug/app-debug.apk niyyah.apk
+          fi
       - uses: actions/upload-artifact@v4
         with:
           name: niyyah-apk

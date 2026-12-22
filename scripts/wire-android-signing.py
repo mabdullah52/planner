@@ -1,0 +1,59 @@
+#!/usr/bin/env python3
+"""Point the generated Android project's release build at the persistent
+release keystore, using the keystore path/passwords/alias the CI workflow
+puts in the environment (ANDROID_KEYSTORE_PATH, ANDROID_KEYSTORE_PASSWORD,
+ANDROID_KEY_ALIAS). Run this against android/app/build.gradle after
+`npx cap add android` regenerates it and before the Gradle build, since the
+android/ directory is not committed to the repo -- it's recreated from
+scratch on every CI run and the Capacitor template ships with no
+signingConfig at all, so a release build would otherwise come out unsigned.
+
+Usage: python3 scripts/wire-android-signing.py android/app/build.gradle
+"""
+import sys
+
+SIGNING_CONFIG = """    signingConfigs {
+        release {
+            storeFile file(System.getenv("ANDROID_KEYSTORE_PATH") ?: "release.keystore")
+            storePassword System.getenv("ANDROID_KEYSTORE_PASSWORD")
+            keyAlias System.getenv("ANDROID_KEY_ALIAS")
+            keyPassword System.getenv("ANDROID_KEYSTORE_PASSWORD")
+        }
+    }
+"""
+
+def main():
+    if len(sys.argv) != 2:
+        sys.exit("usage: wire-android-signing.py <path-to-app-build.gradle>")
+    path = sys.argv[1]
+    with open(path) as f:
+        src = f.read()
+
+    if "signingConfigs" in src:
+        print("signingConfigs block already present, leaving build.gradle untouched")
+        return
+
+    marker = "android {\n"
+    idx = src.find(marker)
+    if idx == -1:
+        sys.exit("could not find 'android {' block to insert signingConfigs into")
+    insert_at = idx + len(marker)
+    src = src[:insert_at] + SIGNING_CONFIG + src[insert_at:]
+
+    old_release_block = "        release {\n            minifyEnabled true,"
+    # Match whatever whitespace the template actually uses for the release block.
+    needle = "release {\n            minifyEnabled true"
+    if needle not in src:
+        sys.exit("could not find the release buildType block to attach signingConfig to")
+    src = src.replace(
+        needle,
+        "release {\n            signingConfig signingConfigs.release\n            minifyEnabled true",
+        1,
+    )
+
+    with open(path, "w") as f:
+        f.write(src)
+    print(f"wired release signingConfig into {path}")
+
+if __name__ == "__main__":
+    main()

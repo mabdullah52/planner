@@ -1,0 +1,39 @@
+{
+  "project_info": {
+    "project_number": "16818977659",
+    "project_id": "niyyah-planner",
+    "storage_bucket": "niyyah-planner.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:16818977659:android:c097e54d5271ffdad9dbde",
+        "android_client_info": {
+          "package_name": "com.abdullah.planner2027"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "16818977659-8vpk2nn6e4s5maqvck1hgoav01jv46t9.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCVqPDKKfyadlwyG0SRAsO0fphiclB0gnc"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "16818977659-8vpk2nn6e4s5maqvck1hgoav01jv46t9.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

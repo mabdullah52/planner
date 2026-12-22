@@ -2945,7 +2945,23 @@ function rLic(){const st=licState(),chip=$('#lic-chip'),lk=$('#lock');
 async function licRecheck(){if(!saleOn()||dbSignedIn())return;const l=licGet();if(!l||!l.ok||Date.now()-(l.chk||0)<14*864e5)return;
  try{const r=await licVerify(l.key,false);if(r.ok){l.chk=Date.now();localStorage.setItem(LICK,JSON.stringify(l))}else if(/refund|not found|disabled/i.test(r.msg)){localStorage.removeItem(LICK);rLic()}}catch(e){}}
 Object.assign(A,{
- 'acct-google':async b=>{b.disabled=true;try{const fb=window.__fb;await fb.signInWithPopup(fb.auth,new fb.GoogleAuthProvider());$('#acct').hidden=true;FBSKIP=false;connect();scheduleRender()}catch(e){rAcct('Sign-in did not go through. Try again.')}finally{b.disabled=false}},
+ 'acct-google':async b=>{b.disabled=true;try{const fb=window.__fb;
+  // Inside the Android app (Capacitor WebView) Google blocks its OAuth consent
+  // screen from loading in an embedded user agent, so signInWithPopup can
+  // never succeed there. When running natively, go through the native
+  // Google Sign-In plugin instead and hand its ID token to the same
+  // Firebase Auth instance the web build already uses.
+  if(window.Capacitor&&window.Capacitor.isNativePlatform&&window.Capacitor.isNativePlatform()){
+   const nativeAuth=window.Capacitor.Plugins&&window.Capacitor.Plugins.FirebaseAuthentication;
+   if(!nativeAuth)throw new Error('native-plugin-missing');
+   const res=await nativeAuth.signInWithGoogle();
+   const idToken=res&&res.credential&&res.credential.idToken;
+   if(!idToken)throw new Error('no-id-token');
+   await fb.signInWithCredential(fb.auth,fb.GoogleAuthProvider.credential(idToken));
+  }else{
+   await fb.signInWithPopup(fb.auth,new fb.GoogleAuthProvider());
+  }
+  $('#acct').hidden=true;FBSKIP=false;connect();scheduleRender()}catch(e){rAcct('Sign-in did not go through. Try again.')}finally{b.disabled=false}},
  'acct-skip':()=>{$('#acct').hidden=true;FBSKIP=true;connect()}
 });
 Object.assign(A,{
