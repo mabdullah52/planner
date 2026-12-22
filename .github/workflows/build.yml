@@ -39,6 +39,8 @@ jobs:
       - run: npx cap add android
       - name: Add the Firebase config so Google Sign-In has something to authenticate against
         run: cp android-app/google-services.json android/app/google-services.json
+      - name: Bundle the native Google Sign-In SDK (the plugin leaves it out unless asked)
+        run: python3 scripts/enable-google-signin.py android/variables.gradle
       - name: Decode the release signing keystore
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
