@@ -1,0 +1,47 @@
+rules_version = '2';
+
+// Niyyah: every signed-in user gets their own tree at /users/{uid}/...
+//
+// The important part isn't "owner can read/write their own data" (that's
+// standard). It's what the owner CANNOT do:
+//   - meta/trial.first can be created once, but never overwritten by the
+//     client -- so clearing site data or reinstalling can't give a fresh
+//     trial, because the account (not the browser) remembers it.
+//   - meta/license is never writable by the client at all. Only the
+//     server-side GitHub Action, using an admin credential the browser
+//     never has, is allowed to set `licensed: true`. The client can only
+//     ask to be checked (meta/licenseRequest), never declare itself paid.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn(uid) {
+      return request.auth != null && request.auth.uid == uid;
+    }
+
+    // Ordinary data: days, tasks, settings, goals, etc. Owner-only.
+    match /users/{uid}/{collection}/{docId} {
+      allow read, write: if signedIn(uid)
+        && !(collection == 'meta' && (docId == 'trial' || docId == 'license'));
+    }
+
+    // Trial start: create once, never update, never delete. The timestamp
+    // itself still comes from the client (Firestore rules can't compute a
+    // trustworthy value on write), but because it can only be set once per
+    // account, there is no "clear and get a new week" move available.
+    match /users/{uid}/meta/trial {
+      allow read: if signedIn(uid);
+      allow create: if signedIn(uid)
+        && request.resource.data.keys().hasOnly(['first', '_t'])
+        && request.resource.data.first is number;
+      allow update, delete: if false;
+    }
+
+    // License status: read-only to the client. Only the Admin SDK (the
+    // GitHub Action, which bypasses rules entirely with a service-account
+    // credential) can ever write here.
+    match /users/{uid}/meta/license {
+      allow read: if signedIn(uid);
+      allow write: if false;
+    }
+  }
+}

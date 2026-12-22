@@ -524,9 +524,31 @@ legend{color:var(--mute);font-size:14px;font-weight:600;padding:0 6px}
 </aside>
 <div id="lock" hidden><div class="ob" role="dialog" aria-modal="true" aria-label="Unlock the app"></div></div>
 <div id="onb" hidden><div class="ob" role="dialog" aria-modal="true" aria-label="Set up your planner"></div></div>
+<div id="acct" hidden><div class="ob" role="dialog" aria-modal="true" aria-label="Sign in"></div></div>
 <dialog id="dlg" aria-label="Edit"><form id="dlgf" method="dialog" novalidate></form></dialog>
 <div id="toast" class="toast" role="status" hidden></div>
 <div id="cere" class="cere" role="dialog" aria-label="New medal" hidden><div class="cere-in"><div id="cere-m"></div><p class="mute">New medal</p><h2 id="cere-n"></h2><p id="cere-d" class="mute"></p><button type="button" class="btn" data-a="medal-ok">Nice</button></div></div>
+
+<script type="module">
+/* ---------- Firebase bootstrap (accounts + cross-device sync) ----------
+   FIREBASE_CONFIG is filled in once a Firebase project exists (see
+   backend/firebase/README.md). Until then this whole block quietly does
+   nothing, and the app behaves exactly as it does today (device-only,
+   or GitHub Gist sync if already configured in Settings). */
+const FIREBASE_CONFIG = null; /* e.g. {apiKey:"...",authDomain:"...",projectId:"...",storageBucket:"...",messagingSenderId:"...",appId:"..."} */
+if (FIREBASE_CONFIG) {
+ const [{initializeApp}, authMod, fsMod] = await Promise.all([
+  import('https://www.gstatic.com/firebasejs/11.6.0/firebase-app.js'),
+  import('https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js'),
+  import('https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js'),
+ ]);
+ const app = initializeApp(FIREBASE_CONFIG);
+ const auth = authMod.getAuth(app);
+ const db = fsMod.initializeFirestore(app, {localCache: fsMod.persistentLocalCache()});
+ window.__fb = {auth, db, ...authMod, ...fsMod};
+}
+window.__fbReady = true;
+</script>
 
 <script>
 {
@@ -875,8 +897,10 @@ async function ensurePush(){try{
  const reg=await navigator.serviceWorker.ready;
  let sub=await reg.pushManager.getSubscription();
  if(!sub)sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64uToU8(VAPID_PUB)});
- const j=sub.toJSON();localStorage.setItem(PUSHK,JSON.stringify({endpoint:j.endpoint,keys:j.keys,ts:Date.now()}));
- syncSoon()}catch(e){console.warn('push subscribe failed',e)}}
+ const j=sub.toJSON();
+ if(dbSignedIn())setDoc('meta','push',{endpoint:j.endpoint,keys:j.keys,ts:Date.now()});
+ else{localStorage.setItem(PUSHK,JSON.stringify({endpoint:j.endpoint,keys:j.keys,ts:Date.now()}));syncSoon()}
+}catch(e){console.warn('push subscribe failed',e)}}
 const qGoal=k=>{const s=ST();return phase(k)==='exam'?(+s.quranGoalExam||2):(+s.quranGoal||4)};
 function deenFor(k){const w=wd(k);return DEEN.filter(x=>(!x.fri||w===4)&&(!x.mt||w===0||w===3))}
 function scoreItems(k){const d=day(k),h=d.habits||{},s=ST(),ph=phase(k),L=[];
@@ -931,7 +955,7 @@ const LAD=[
 ];
 
 /* ---------- store ---------- */
-const COLS=['planner','events','tasks','days','goals','deadlines','notes','coach'];
+const COLS=['planner','events','tasks','days','goals','deadlines','notes','coach','meta'];
 const S={};COLS.forEach(c=>S[c]={});
 let DB=null,MODE='loading',firstDone=false,loadT=null;const ready={},conf={};
 const LSK='p27:';
@@ -940,12 +964,62 @@ function loadLocal(){try{COLS.forEach(c=>{const v=localStorage.getItem(LSK+c);if
 function saveLocal(c){try{localStorage.setItem(LSK+c,JSON.stringify(S[c]))}catch(e){}}
 function setSync(s){const el=$('#sync');el.className='sync '+s;el.textContent={ok:'Synced',saving:'Saving',local:'This device only',err:'Not syncing',slow:'Still connecting',loading:'Connecting'}[s]||s}
 const allConf=()=>MODE==='local'||COLS.every(c=>conf[c]);
+/* ---------- Firebase accounts: real sign-in + per-user Firestore sync ----------
+   Opt-in: a no-op until a Firebase project exists and FIREBASE_CONFIG (top of file)
+   is filled in. When it is, this takes over from device-only/Gist sync and gives
+   every signed-in user their own account-backed copy of their data, which also
+   means a trial's real start date survives a reinstall (it lives in the account,
+   not the browser). See backend/firebase/README.md. */
+let FBUID=null;
+function fsAdapter(uid){
+ const fb=window.__fb,{db,collection,doc,setDoc:fsSet,deleteDoc,onSnapshot}=fb;
+ return {collection(name){
+  const col=collection(db,'users',uid,name);
+  return {
+   doc(id){const ref=doc(col,id);return {set:data=>fsSet(ref,data),delete:()=>deleteDoc(ref)}},
+   onSnapshot(cb,errCb){return onSnapshot(col,snap=>{
+    cb({docs:snap.docs.map(d=>({id:d.id,exists:true,data:()=>d.data()})),metadata:{fromCache:snap.metadata.fromCache}})
+   },errCb)}
+  };
+ }};
+}
+function rAcct(msg){const el=$('#acct');if(!el)return;el.hidden=false;
+ el.querySelector('.ob').innerHTML='<div class="hero-ic">'+ic('spark')+'</div><h2>Sign in to sync</h2><p class="mute">Sign in so your plan follows you across your phone and laptop, and so a trial or license stays tied to your account instead of this one device.</p>'+(msg?'<p class="mute sm" style="margin-top:8px">'+esc(msg)+'</p>':'')+'<div class="ob-nav"><button type="button" class="btn ghost" data-a="acct-skip">Use this device only</button><button type="button" class="btn" data-a="acct-google">Sign in with Google</button></div>'}
+let FBSKIP=false;
+async function waitFbReady(){if(window.__fbReady)return;await new Promise(res=>{const t=setInterval(()=>{if(window.__fbReady){clearInterval(t);res()}},30)})}
+async function tryFirebaseDb(){
+ await waitFbReady();
+ if(!window.__fb||FBSKIP)return null;
+ const fb=window.__fb;
+ const user=await new Promise(res=>{const un=fb.onAuthStateChanged(fb.auth,u=>{un();res(u)})});
+ if(!user){
+  rAcct();
+  return new Promise(res=>{
+   const un=fb.onAuthStateChanged(fb.auth,u=>{if(u){un();$('#acct').hidden=true;res(mkFbDb(u))}});
+   const chk=setInterval(()=>{if(FBSKIP){clearInterval(chk);un();res(null)}},300);
+  });
+ }
+ return mkFbDb(user);
+}
+function mkFbDb(user){FBUID=user.uid;return fsAdapter(user.uid)}
 async function connect(){
  setSync('loading');
  loadT=setTimeout(()=>{if(!firstDone){firstDone=true;render()}if(!allConf())setSync('slow')},10000);
  let db=null;
  try{db=window.claude&&window.claude.use?await window.claude.use('db'):null}catch(e){db=null}
+ if(!db)try{db=await tryFirebaseDb()}catch(e){db=null}
  if(!db){MODE='local';loadLocal();if(window.__SEED&&!Object.keys(S.planner).length){const sd=window.__SEED;COLS.forEach(c=>{if(sd[c]){S[c]={};Object.keys(sd[c]).forEach(id=>S[c][id]=Object.assign({},sd[c][id],{id}));saveLocal(c)}})}clearTimeout(loadT);firstDone=true;setSync('local');render();checkMedals(false);if(syCfg())syncNow();return}
+ if(FBUID){const migKey='p27:migrated:'+FBUID;try{
+  if(!localStorage.getItem(migKey)){
+   loadLocal();
+   const hasLocal=COLS.some(c=>Object.keys(S[c]).length);
+   if(hasLocal){const snaps=await Promise.all(COLS.map(c=>new Promise(res=>{const un=db.collection(c).onSnapshot(s=>{un&&un();res(s)})})));
+    const serverEmpty=snaps.every(s=>s.docs.length===0);
+    if(serverEmpty)for(const c of COLS)for(const id of Object.keys(S[c]))await db.collection(c).doc(id).set(strip(S[c][id]));
+   }
+   localStorage.setItem(migKey,'1');
+  }
+ }catch(e){}}
  DB=db;MODE='db';
  COLS.forEach(c=>{
   try{db.collection(c).onSnapshot(snap=>{
@@ -2008,7 +2082,11 @@ const SALE={product:'QZxxDd-7Tr-qPW_R4TZTOA==',buy:'https://asimnaawaz.gumroad.c
 const LICK=LSK+'lic',FSTK=LSK+'first';
 const licGet=()=>{try{return JSON.parse(localStorage.getItem(LICK)||'null')}catch(e){return null}};
 const saleOn=()=>!!SALE.product&&!(window.claude&&window.claude.use);
-function trialLeft(){let f=+lsGet(FSTK);if(!f){f=Date.now();try{localStorage.setItem(FSTK,String(f))}catch(e){}}return Math.max(0,SALE.trialDays-Math.floor((Date.now()-f)/864e5))}
+const dbSignedIn=()=>MODE==='db'&&!!FBUID;
+function trialLeftLocal(){let f=+lsGet(FSTK);if(!f){f=Date.now();try{localStorage.setItem(FSTK,String(f))}catch(e){}}return Math.max(0,SALE.trialDays-Math.floor((Date.now()-f)/864e5))}
+let TRIALCREATING=false;
+function trialLeftDb(){let f=(S.meta.trial||{}).first;if(!f){f=Date.now();if(!TRIALCREATING){TRIALCREATING=true;setDoc('meta','trial',{first:f})}}return Math.max(0,SALE.trialDays-Math.floor((Date.now()-f)/864e5))}
+function trialLeft(){return dbSignedIn()?trialLeftDb():trialLeftLocal()}
 /* ---------- trial guard: remembers a device's real trial start even across a reinstall ----------
    Set TG_URL once you've deployed backend/trial-guard (Cloudflare Worker). Until then this is a
    silent no-op and the trial behaves exactly as before (resettable by clearing site data). */
@@ -2031,18 +2109,27 @@ async function licVerify(key,inc){const b=new URLSearchParams({product_id:SALE.p
  const p=j.purchase||{};if(p.refunded||p.chargebacked||p.disputed)return {ok:false,msg:'This purchase was refunded, so the key no longer works.'};
  if(inc&&j.uses>SALE.maxDevices)return {ok:false,msg:'This key is already in use on '+SALE.maxDevices+' devices.'};
  return {ok:true,email:p.email||''}}
-function licState(){if(!saleOn())return 'off';const l=licGet();if(l&&l.ok)return 'paid';return trialLeft()>0?'trial':'locked'}
+function licState(){if(!saleOn())return 'off';
+ if(dbSignedIn()){const lic=S.meta.license;if(lic&&lic.licensed)return 'paid';
+  const req=S.meta.licenseRequest;if(req&&Date.now()-(req.at||0)<30*60000)return 'verifying';
+  return trialLeft()>0?'trial':'locked'}
+ const l=licGet();if(l&&l.ok)return 'paid';return trialLeft()>0?'trial':'locked'}
 function rLic(){const st=licState(),chip=$('#lic-chip'),lk=$('#lock');
- if(chip){chip.hidden=st!=='trial';if(st==='trial')chip.textContent='Trial: '+pl(trialLeft(),'day')+' left'}
+ if(chip){chip.hidden=!(st==='trial'||st==='verifying');if(st==='trial')chip.textContent='Trial: '+pl(trialLeft(),'day')+' left';if(st==='verifying')chip.textContent='Verifying your key…'}
  if(lk)lk.hidden=st!=='locked';
  if(st==='locked'&&lk&&!lk.dataset.r){lk.dataset.r='1';lk.querySelector('.ob').innerHTML='<div class="hero-ic">'+ic('spark')+'</div><h2>Your free week is over.</h2><p class="mute">Everything you added is still here. Enter the license key from your purchase email to keep going. One key works on up to '+SALE.maxDevices+' of your devices.</p><label>License key<input id="lic-k" autocomplete="off" placeholder="XXXXXXXX-XXXXXXXX-XXXXXXXX-XXXXXXXX"></label><p class="mute sm" id="lic-m" style="margin-top:8px"></p><div class="ob-nav">'+(SALE.buy?'<a class="btn ghost" href="'+esc(SALE.buy)+'" target="_blank" rel="noopener">Buy a key</a>':'<span></span>')+'<button type="button" class="btn" data-a="lic-go">Unlock</button></div><p class="dim sm" style="margin-top:12px">Need your data out first? <button type="button" class="lnk" data-a="dl-data" style="min-height:0;padding:0">Download a backup</button>.</p>'}}
-async function licRecheck(){if(!saleOn())return;const l=licGet();if(!l||!l.ok||Date.now()-(l.chk||0)<14*864e5)return;
+async function licRecheck(){if(!saleOn()||dbSignedIn())return;const l=licGet();if(!l||!l.ok||Date.now()-(l.chk||0)<14*864e5)return;
  try{const r=await licVerify(l.key,false);if(r.ok){l.chk=Date.now();localStorage.setItem(LICK,JSON.stringify(l))}else if(/refund|not found|disabled/i.test(r.msg)){localStorage.removeItem(LICK);rLic()}}catch(e){}}
+Object.assign(A,{
+ 'acct-google':async b=>{b.disabled=true;try{const fb=window.__fb;await fb.signInWithPopup(fb.auth,new fb.GoogleAuthProvider())}catch(e){rAcct('Sign-in did not go through. Try again.')}finally{b.disabled=false}},
+ 'acct-skip':()=>{$('#acct').hidden=true;FBSKIP=true;connect()}
+});
 Object.assign(A,{
  'lic-go':async b=>{const k=(($('#lic-k')||{}).value||'').trim(),m=$('#lic-m');if(!k){m.textContent='Paste your key first.';return}
   b.disabled=true;m.textContent='Checking…';
   try{const r=await licVerify(k,true);if(!r.ok){m.textContent=r.msg;return}
-   localStorage.setItem(LICK,JSON.stringify({ok:true,key:k,email:r.email,at:Date.now(),chk:Date.now()}));rLic();burst(innerWidth/2,innerHeight/2.5,70);toast('Unlocked. Thank you for buying!')}
+   if(dbSignedIn()){setDoc('meta','licenseRequest',{key:k,email:r.email,at:Date.now()});rLic();toast('Key looks good. Confirming it on our end — this can take a few minutes.')}
+   else{localStorage.setItem(LICK,JSON.stringify({ok:true,key:k,email:r.email,at:Date.now(),chk:Date.now()}));rLic();burst(innerWidth/2,innerHeight/2.5,70);toast('Unlocked. Thank you for buying!')}}
   catch(e){m.textContent='Could not reach the license server. Check your internet and try again.'}finally{b.disabled=false}},
  'lic-open':()=>{const lk=$('#lock');delete lk.dataset.r;lk.hidden=false;const st=licState();if(st!=='locked'){lk.dataset.r='';rLicForce()}}
 });

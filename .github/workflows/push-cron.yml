@@ -29,7 +29,7 @@ jobs:
         working-directory: scripts
         run: npm install --omit=dev
 
-      - name: Send due notifications
+      - name: Send due notifications (Gist / device-only users)
         working-directory: scripts
         env:
           SYNC_GIST_ID: ${{ secrets.SYNC_GIST_ID }}
@@ -37,6 +37,15 @@ jobs:
           VAPID_PRIVATE_KEY: ${{ secrets.VAPID_PRIVATE_KEY }}
           VAPID_SUBJECT: ${{ secrets.VAPID_SUBJECT }}
         run: node send-push.js
+
+      - name: License check + push (Firebase account users)
+        working-directory: scripts
+        env:
+          FIREBASE_SERVICE_ACCOUNT_JSON: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_JSON }}
+          VAPID_PUBLIC_KEY: ${{ secrets.VAPID_PUBLIC_KEY }}
+          VAPID_PRIVATE_KEY: ${{ secrets.VAPID_PRIVATE_KEY }}
+          VAPID_SUBJECT: ${{ secrets.VAPID_SUBJECT }}
+        run: node firebase-sync.js
 
       - name: Commit updated dedupe state
         run: |
