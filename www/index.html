@@ -1043,7 +1043,14 @@ async function connect(){
   try{colUnsub[c]=db.collection(c).onSnapshot(snap=>{
    const m={};snap.docs.forEach(d=>{if(d.exists)m[d.id]=Object.assign({},d.data(),{id:d.id})});
    S[c]=m;ready[c]=true;colRetries[c]=0;if(!snap.metadata.fromCache)conf[c]=true;
-   if(!firstDone&&COLS.every(x=>ready[x]))firstDone=true;
+   // The very first rLic() call (50ms after boot) almost always runs before
+   // this -- sign-in and the first Firestore read both take far longer than
+   // 50ms -- so it never sees dbSignedIn() as true and never sees a real
+   // S.meta.trial, leaving the account-level trial/license gate stuck
+   // showing whatever the local, per-device trial clock says. Once every
+   // collection (meta included) has delivered its first snapshot, S.meta is
+   // trustworthy and dbSignedIn() reflects reality, so re-run it here.
+   if(!firstDone&&COLS.every(x=>ready[x])){firstDone=true;if(typeof rLic==='function')rLic()}
    if(allConf()){clearTimeout(loadT);if(!Object.values(Q).some(q=>q.busy))setSync('ok');checkMedals(false)}
    scheduleRender();
   },err=>{
@@ -1056,7 +1063,7 @@ async function connect(){
    // every collection is really fine moments later.
    ready[c]=true;
    const tries=(colRetries[c]||0)+1;colRetries[c]=tries;
-   if(!firstDone&&COLS.every(x=>ready[x]))firstDone=true;
+   if(!firstDone&&COLS.every(x=>ready[x])){firstDone=true;if(typeof rLic==='function')rLic()}
    if(tries<=5){setTimeout(()=>subscribeCol(c),Math.min(1000*2**(tries-1),8000))}
    else{conf[c]=true;setSync('err');scheduleRender()}
   })}catch(e){ready[c]=true;conf[c]=true}
