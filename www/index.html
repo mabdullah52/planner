@@ -535,7 +535,7 @@ legend{color:var(--mute);font-size:14px;font-weight:600;padding:0 6px}
    backend/firebase/README.md). Until then this whole block quietly does
    nothing, and the app behaves exactly as it does today (device-only,
    or GitHub Gist sync if already configured in Settings). */
-const FIREBASE_CONFIG = null; /* e.g. {apiKey:"...",authDomain:"...",projectId:"...",storageBucket:"...",messagingSenderId:"...",appId:"..."} */
+const FIREBASE_CONFIG = {apiKey:"AIzaSyDjoTxh5qY45faje-U_UVu3ikV_5N4Dd1E",authDomain:"niyyah-planner.firebaseapp.com",projectId:"niyyah-planner",storageBucket:"niyyah-planner.firebasestorage.app",messagingSenderId:"16818977659",appId:"1:16818977659:web:7e73e6a064fe1105d9dbde"};
 if (FIREBASE_CONFIG) {
  const [{initializeApp}, authMod, fsMod] = await Promise.all([
   import('https://www.gstatic.com/firebasejs/11.6.0/firebase-app.js'),
