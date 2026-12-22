@@ -1575,18 +1575,43 @@ function chessOpen(code){
  chessClose();
  const fb=window.__fb,col=fbRoomsCol();if(!col)return;
  const ref=fb.doc(col,code);
- CHESS={roomId:code,chess:new window.Chess(),room:null,selected:null};
- CHESS.unsub=fb.onSnapshot(ref,snap=>{
+ CHESS={roomId:code,chess:new window.Chess(),room:null,selected:null,unsub:null,watchdog:null};
+ const subscribe=()=>{
+  if(!CHESS||CHESS.roomId!==code)return;
+  if(CHESS.unsub)try{CHESS.unsub()}catch(e){}
+  CHESS.unsub=fb.onSnapshot(ref,snap=>{
+   if(!CHESS||CHESS.roomId!==code)return;
+   if(!snap.exists()){toast('That game room was closed.');chessClose();scheduleRender();return}
+   const d=snap.data();CHESS.room=d;CHESS.selected=null;
+   try{CHESS.chess.load(d.fen)}catch(e){}
+   scheduleRender();
+  },()=>{if(CHESS&&CHESS.roomId===code)setTimeout(subscribe,1000)});
+ };
+ subscribe();
+ // A Firestore listener can occasionally go quiet -- neither a new
+ // snapshot nor an error -- leaving a stale board on screen with no
+ // sign anything is wrong. Poll alongside the live listener so a
+ // friend's move is never missed for long, and silently recover the
+ // subscription whenever that happens. Runs for as long as the room
+ // is open, since a game can stay open far longer than a brief retry
+ // window would cover.
+ CHESS.watchdog=setInterval(async()=>{
+  if(!CHESS||CHESS.roomId!==code)return;
+  let snap;try{snap=await fb.getDoc(ref)}catch(e){return}
   if(!CHESS||CHESS.roomId!==code)return;
   if(!snap.exists()){toast('That game room was closed.');chessClose();scheduleRender();return}
-  const d=snap.data();CHESS.room=d;CHESS.selected=null;
-  try{CHESS.chess.load(d.fen)}catch(e){}
-  scheduleRender();
- },()=>toast('Lost connection to the game.'));
+  const d=snap.data();
+  if(!CHESS.room||d.updatedAt!==CHESS.room.updatedAt){
+   CHESS.room=d;CHESS.selected=null;
+   try{CHESS.chess.load(d.fen)}catch(e){}
+   scheduleRender();
+   subscribe();
+  }
+ },6000);
  gameTimerStart();location.hash='#games';scheduleRender();
  setTimeout(()=>{const el=$('#games-chess');if(el)el.scrollIntoView({behavior:'smooth',block:'start'})},30);
 }
-function chessClose(){if(CHESS&&CHESS.unsub)CHESS.unsub();CHESS=null}
+function chessClose(){if(CHESS){if(CHESS.unsub)try{CHESS.unsub()}catch(e){}if(CHESS.watchdog)clearInterval(CHESS.watchdog)}CHESS=null}
 async function chessMove(from,to){
  if(!CHESS||!CHESS.room)return;
  const d=CHESS.room;
