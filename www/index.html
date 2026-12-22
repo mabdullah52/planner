@@ -257,6 +257,12 @@ main{padding:18px max(16px,3vw) 120px;max-width:1240px;width:100%;margin:0 auto}
 .tl-row.pray .nm{font-weight:700;color:var(--mint)}
 .tl-row.ex .nm{font-weight:700;color:var(--acc)}
 .tl-row button.nm{background:none;border:0;padding:0;text-align:left;color:inherit;font:inherit;font-weight:600;min-height:44px}
+.mvwrap{display:flex;align-items:center;gap:2px;min-width:0}
+.grip{flex:none;background:none;border:0;padding:10px 4px 10px 0;margin-left:-6px;color:var(--dim);cursor:grab;touch-action:none;-webkit-tap-highlight-color:transparent}
+.grip .i{width:15px;height:15px;display:block}
+.grip:active{cursor:grabbing}
+.tl-row.dragging{background:rgba(255,255,255,.08);box-shadow:0 10px 26px -10px rgba(0,0,0,.6);z-index:5;position:relative}
+.tldb{position:fixed;z-index:9999;background:var(--card2);border:1px solid var(--line);border-radius:10px;padding:5px 11px;font-size:13px;font-weight:700;color:var(--ink);pointer-events:none;box-shadow:0 10px 22px -8px rgba(0,0,0,.55);transform:translate(-50%,-100%);white-space:nowrap}
 .now{height:2px;background:var(--acc);border-radius:2px;margin:6px 0 6px 72px;position:relative}
 .now::before{content:"now";position:absolute;left:-44px;top:-10px;font-size:13px;font-weight:700;color:var(--acc)}
 .also{display:grid;gap:6px;margin-bottom:12px}
@@ -565,7 +571,8 @@ grad:'<path d="M2 9l10-5 10 5-10 5z"/><path d="M6 11v5c3 2 9 2 12 0v-5M22 9v5"/>
 flask:'<path d="M9 3h6M10 3v6L4.6 18.8A1.5 1.5 0 0 0 5.9 21h12.2a1.5 1.5 0 0 0 1.3-2.2L14 9V3"/><path d="M7 15h10"/>',
 heart:'<path d="M12 20s-7.5-4.6-7.5-10.2A4.2 4.2 0 0 1 12 7.2a4.2 4.2 0 0 1 7.5 2.6C19.5 15.4 12 20 12 20z"/>',
 trash:'<path d="M4 7h16M9.5 7V4.5h5V7M6 7l1 13h10l1-13"/>',
-edit:'<path d="M4 20l4-1L19 8l-3-3L5 16z"/>'
+edit:'<path d="M4 20l4-1L19 8l-3-3L5 16z"/>',
+grip:'<circle cx="8" cy="7" r="1.3"/><circle cx="8" cy="12" r="1.3"/><circle cx="8" cy="17" r="1.3"/><circle cx="16" cy="7" r="1.3"/><circle cx="16" cy="12" r="1.3"/><circle cx="16" cy="17" r="1.3"/>'
 };
 const ic=(n,c)=>'<svg class="i'+(c?' '+c:'')+'" viewBox="0 0 24 24" aria-hidden="true">'+(IC[n]||'')+'</svg>';
 
@@ -1150,18 +1157,21 @@ function rLight(k){const d=day(k),el=$('#t-light');
  if(!ask){el.innerHTML='';return}
  const items=firstItems(k).filter(x=>!firstDoneOf(x,k)).slice(0,6),mv=Object.values(S.tasks).filter(t=>!t.done&&isK(t.date)&&t.date<=k).length;
  el.innerHTML='<div class="card light"><h2>Heavy day?</h2><p class="mute" style="margin-top:6px">I can cut today down to three must-dos. Unfinished tasks move to tomorrow, optional blocks fade, and nothing breaks your streaks. Pick the three:</p><ul>'+items.map((x,i)=>'<li><label><input type="checkbox" name="lk" value="'+esc(x.key)+'"'+(i<3?' checked':'')+'><span>'+esc(x.t)+'</span></label></li>').join('')+'</ul><p class="dim sm">'+(mv?pl(mv,'open task')+' dated today or earlier would move to tomorrow unless you keep it.':'No tasks need to move.')+'</p><div class="row" style="margin-top:12px"><button type="button" class="btn" data-a="light-yes">Yes, make it light</button><button type="button" class="btn ghost" data-a="light-no">Not today</button><button type="button" class="lnk" data-a="light-coach">'+ic('spark')+' Talk it through</button></div></div>'}
-function rTL(k){const d=day(k),list=tlItems(k),real=todayK()===k,nm=real?nowM():null;let h='',shown=false;
+function rTL(k){const d=day(k),P=d.plan||{},list=tlItems(k),real=todayK()===k,nm=real?nowM():null;let h='',shown=false;
  const core=['prayer','wake','bed','wind'];
  list.forEach(x=>{const m=adj(tm(x.s));if(nm!=null&&!shown&&m>nm){h+='<div class="now" aria-hidden="true"></div>';shown=true}
   const on=isDone(x,k),past=nm!=null&&(x.e?adj(tm(x.e)):m)<nm,opt=x.opt||(d.light&&x.kind==='block'&&!core.includes(x.k));
+  const movable=x.kind==='block'&&!['prayer','wake','bed','wind'].includes(x.k)&&!/^dz-/.test(x.id);
   const cls='tl-row'+(on?' done':'')+(past?' past':'')+(opt?' opt':'')+(x.k==='prayer'?' pray':'')+(x.exam?' ex':'');
-  const name=x.kind==='event'?'<button type="button" class="nm" data-a="ev-open" data-id="'+esc(x.id)+'" data-k="'+k+'">'+esc(x.t)+'</button>':x.kind==='task'?'<button type="button" class="nm" data-a="task-open" data-id="'+esc(x.id)+'">'+(x.pri===1?'<b style="color:var(--acc)" aria-label="High priority" title="High priority">&#9873; </b>':'')+esc(x.t)+'</button>':(x.kind==='block'&&!['prayer','wake','bed','wind'].includes(x.k)&&!/^dz-/.test(x.id)?'<button type="button" class="nm" data-a="mv" data-id="'+esc(x.id)+'" aria-label="Move '+esc(x.t)+'">'+esc(x.t)+(x.moved?' <span class="tag">moved</span>':'')+(x.short?' <span class="dim sm">'+x.short+' min</span>':'')+(opt&&d.light?' <span class="dim sm">optional today</span>':'')+'</button>':'<span class="nm">'+esc(x.t)+'</span>');
+  const btn='<button type="button" class="nm" data-a="mv" data-id="'+esc(x.id)+'" aria-label="Move '+esc(x.t)+'">'+esc(x.t)+(x.moved?' <span class="tag">moved</span>':'')+(x.short?' <span class="dim sm">'+x.short+' min</span>':'')+(opt&&d.light?' <span class="dim sm">optional today</span>':'')+'</button>';
+  const grip=movable?'<button type="button" class="grip" data-mv-handle data-id="'+esc(x.id)+'" data-s="'+esc(x.s)+'" data-len="'+Math.max(5,(x.E-x.S)||((((P.pin||{})[x.id]||{}).m)|0)||30)+'" aria-label="Drag to reschedule '+esc(x.t)+'">'+ic('grip')+'</button>':'';
+  const name=x.kind==='event'?'<button type="button" class="nm" data-a="ev-open" data-id="'+esc(x.id)+'" data-k="'+k+'">'+esc(x.t)+'</button>':x.kind==='task'?'<button type="button" class="nm" data-a="task-open" data-id="'+esc(x.id)+'">'+(x.pri===1?'<b style="color:var(--acc)" aria-label="High priority" title="High priority">&#9873; </b>':'')+esc(x.t)+'</button>':(movable?'<span class="mvwrap">'+grip+btn+'</span>':'<span class="nm">'+esc(x.t)+'</span>');
   h+='<div class="'+cls+'" style="--c:'+cc(x.c)+'"><span class="tt">'+fTs(x.s)+(x.e?'<br><span class="dim">'+fTs(x.e)+'</span>':'')+'</span><span class="dot"></span>'+name+'<button type="button" class="tk'+(on?' on':'')+'" data-a="tl" data-kind="'+x.kind+'" data-id="'+esc(x.id)+'" aria-pressed="'+on+'" aria-label="Done: '+esc(x.t)+'">'+ic('check')+'</button></div>'});
  if(nm!=null&&!shown)h+='<div class="now" aria-hidden="true"></div>';
  const top=firstItems(k).slice(0,3).map(x=>x.task).filter(Boolean);
  const also=[...evOn(k).filter(e=>!e.start).map(e=>({a:'ev-open',id:e.id,t:e.title,c:e.cat})),...Object.values(S.tasks).filter(t=>!t.done&&!t.start&&isK(t.date)&&t.date<=k&&!top.includes(t.id)).map(t=>({a:'task-open',id:t.id,t:t.title,c:t.cat,pri:t.pri}))];
  const SC=schedule(k),pl=SC.plan;
- $('#t-tl').innerHTML='<div class="card"><div class="ch"><h2>Your day</h2><div class="row"><button type="button" class="lnk" data-a="replan">'+ic('clock')+' Running late? Replan from now</button>'+(pl.start||pl.pin?'<button type="button" class="lnk" data-a="plan-reset">'+ic('undo')+' Normal day</button>':'')+'<button type="button" class="lnk" data-a="task-new" data-k="'+k+'">'+ic('plus')+' Task</button><button type="button" class="lnk" data-a="ev-new" data-k="'+k+'">'+ic('plus')+' Event</button></div></div>'+(pl.start?'<p class="mute sm" style="margin-bottom:8px">Replanned from '+fTs(pl.start)+'. Later blocks were pushed back and shortened to fit.</p>':'')+'<p class="dim sm" style="margin-bottom:8px">Tap any block to move it. Everything after it shifts or shortens to make room.</p>'+(SC.dropped.length?'<p class="mute sm" style="margin-bottom:8px">Did not fit today: '+esc(SC.dropped.map(x=>x.t).join(', '))+'.</p>':'')+(also.length?'<div class="also"><p class="dim sm">Also today</p>'+also.map(x=>'<button type="button" class="ev" style="--c:'+cc(x.c)+'" data-a="'+x.a+'" data-id="'+esc(x.id)+'" data-k="'+k+'">'+(x.pri===1?'<b style="color:var(--acc)" aria-label="High priority" title="High priority">&#9873; </b>':'')+esc(x.t)+'</button>').join('')+'</div>':'')+(h?'<div class="tl">'+h+'</div>':'<p class="mute">Nothing planned yet. Tell me your day above, or add a task.</p>')+'</div>'}
+ $('#t-tl').innerHTML='<div class="card"><div class="ch"><h2>Your day</h2><div class="row"><button type="button" class="lnk" data-a="replan">'+ic('clock')+' Running late? Replan from now</button>'+(pl.start||pl.pin?'<button type="button" class="lnk" data-a="plan-reset">'+ic('undo')+' Normal day</button>':'')+'<button type="button" class="lnk" data-a="task-new" data-k="'+k+'">'+ic('plus')+' Task</button><button type="button" class="lnk" data-a="ev-new" data-k="'+k+'">'+ic('plus')+' Event</button></div></div>'+(pl.start?'<p class="mute sm" style="margin-bottom:8px">Replanned from '+fTs(pl.start)+'. Later blocks were pushed back and shortened to fit.</p>':'')+'<p class="dim sm" style="margin-bottom:8px">Drag the handle on a block to reschedule it, or tap its name to type a time. Everything after it shifts or shortens to make room.</p>'+(SC.dropped.length?'<p class="mute sm" style="margin-bottom:8px">Did not fit today: '+esc(SC.dropped.map(x=>x.t).join(', '))+'.</p>':'')+(also.length?'<div class="also"><p class="dim sm">Also today</p>'+also.map(x=>'<button type="button" class="ev" style="--c:'+cc(x.c)+'" data-a="'+x.a+'" data-id="'+esc(x.id)+'" data-k="'+k+'">'+(x.pri===1?'<b style="color:var(--acc)" aria-label="High priority" title="High priority">&#9873; </b>':'')+esc(x.t)+'</button>').join('')+'</div>':'')+(h?'<div class="tl">'+h+'</div>':'<p class="mute">Nothing planned yet. Tell me your day above, or add a task.</p>')+'</div>'}
 function slider(on){return '<div class="slide'+(on?' on':'')+'"><i></i><span>'+(on?'Done, nice':'Slide when done')+'</span><input type="range" min="0" max="100" value="'+(on?100:0)+'" data-s="wo" aria-label="Slide to mark the workout '+(on?'not done':'done')+'"></div>'}
 function rW(k){const d=day(k),s=ST(),g=+s.waterGoal||8,v=+d.water||0,ph=phase(k),w=wd(k);
  const water='<div class="card w" style="--c:var(--sky)"><div class="ch"><h3>'+ic('drop')+' Water</h3><span class="mute">'+v+' of '+g+'</span></div><div class="glasses">'+Array.from({length:Math.max(g,v)},(_,i)=>'<button type="button" class="gl'+(i<v?' on':'')+'" data-a="water" data-v="'+(i===v-1?i:i+1)+'" aria-label="'+(i+1)+(i?' glasses':' glass')+'">'+ic('drop')+'</button>').join('')+'</div><div class="row"><button type="button" class="btn ghost" data-a="water" data-v="'+(v+1)+'">'+ic('plus')+' Glass</button><button type="button" class="btn ghost" data-a="water" data-v="'+Math.max(0,v-1)+'" aria-label="Remove a glass">−</button></div></div>';
@@ -1530,6 +1540,29 @@ function moveDlg(id){const k=todayK(),x=tlItems(k).find(y=>y.id===id&&y.kind==='
  openDlg('Move '+x.t,'<p class="mute sm">Today only. Blocks after it move later, and some get a little shorter, so the day still fits before wind-down. Prayers and events stay where they are.</p><div class="two"><label>Start at<input type="time" name="s" required value="'+esc(x.s)+'"></label><label>Minutes<input type="number" name="m" min="5" max="300" step="5" value="'+len+'"></label></div><label class="cbx"><input type="checkbox" name="fill"'+(P.fill?' checked':'')+'> If I move it later, pull the next blocks earlier into the free time</label>'+(orig?'<p class="dim sm">Normal time: '+fTs(orig.s)+(orig.e?' to '+fTs(orig.e):'')+'</p>':''),f=>{if(!isT(f.s)){toast('Pick a time.');return false}
   const recs=[setDay(k,['plan','pin',id],{s:normT(f.s),m:clamp(Math.round(+f.m)||len,5,300)}),setDay(k,['plan','fill'],f.fill?true:undefined)];toast(x.t+' moved to '+fTs(f.s)+'. The rest of the day was adjusted.',recs)},
   ((P.pin||{})[id]?'<button type="button" class="btn ghost sp" data-a="mv-reset" data-id="'+esc(id)+'">Back to normal time</button>':''))}
+/* ---------- drag to reschedule a block on the timeline ---------- */
+let TLD=null;
+function tlBadge(row,min){let b=$('#tldb');
+ if(!row){if(b)b.remove();return}
+ if(!b){b=document.createElement('div');b.id='tldb';b.className='tldb';document.body.appendChild(b)}
+ const r=row.getBoundingClientRect();b.style.left=(r.left+34)+'px';b.style.top=(r.top-4)+'px';b.textContent=fT(min)}
+document.addEventListener('pointerdown',e=>{const g=e.target.closest('[data-mv-handle]');if(!g||e.button)return;
+ const row=g.closest('.tl-row');if(!row)return;
+ TLD={row,id:g.dataset.id,len:+g.dataset.len,startMin:tm(g.dataset.s),newMin:tm(g.dataset.s),startY:e.clientY,moved:false}});
+document.addEventListener('pointermove',e=>{if(!TLD)return;const dy=e.clientY-TLD.startY;
+ if(!TLD.moved&&Math.abs(dy)<4)return;
+ if(!TLD.moved){TLD.moved=true;TLD.row.classList.add('dragging')}
+ e.preventDefault();
+ const raw=TLD.startMin+Math.round(dy/4),snap=clamp(Math.round(raw/5)*5,0,1435);
+ TLD.newMin=snap;TLD.row.style.transform='translateY('+clamp(dy,-280,280)+'px)';tlBadge(TLD.row,snap)},{passive:false});
+function tlDragEnd(){if(!TLD)return;const d=TLD;TLD=null;
+ d.row.classList.remove('dragging');d.row.style.transform='';tlBadge(null);
+ if(!d.moved||d.newMin===d.startMin)return;
+ const k=todayK(),s=pad(Math.floor(d.newMin/60))+':'+pad(d.newMin%60);
+ const recs=[setDay(k,['plan','pin',d.id],{s,m:d.len})];
+ toast('Moved to '+fT(d.newMin)+'. The rest of the day was adjusted.',recs);scheduleRender()}
+document.addEventListener('pointerup',tlDragEnd);
+document.addEventListener('pointercancel',tlDragEnd);
 function lastExamDlg(){const s=ST();openDlg('Last paper',`<label>Date of your last paper<input type="date" name="d" required value="${esc(s.lastExam||'')}"></label>`,f=>{if(!isK(f.d)){toast('Pick a date.');return false}setLastExam(f.d)})}
 function setLastExam(x){const s=strip(S.planner.settings||{});const r=setDoc('planner','settings',Object.assign(s,{lastExam:x}));toast('Last paper set to '+fD(x)+'. The new routine starts '+fD(addD(x,1))+'.',r)}
 function dayDlg(k){const its=dayItems(k);openDlg(fD(k)+' '+pd(k).getFullYear(),(its.length?its.map(it=>chip(it,k)).join(''):'<p class="mute">Nothing here yet.</p>'),null,'<button type="button" class="btn ghost" data-a="task-new" data-k="'+k+'">'+ic('plus')+' Task</button><button type="button" class="btn" data-a="ev-new" data-k="'+k+'">'+ic('plus')+' Event</button>',true)}
