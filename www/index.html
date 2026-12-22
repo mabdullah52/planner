@@ -197,10 +197,11 @@ main{padding:18px max(16px,3vw) 120px;max-width:1240px;width:100%;margin:0 auto}
  <a href="#goals" data-v="goals" data-i="target" class="x"><span>Goals</span></a>
  <a href="#notes" data-v="notes" data-i="list" class="x"><span>Notes</span></a>
  <a href="#medals" data-v="medals" data-i="medal" class="x"><span>Medals</span></a>
+ <a href="#games" data-v="games" data-i="dice" class="x"><span>Games</span></a>
  <button type="button" class="more" data-a="more" data-i="dots" aria-label="More sections"><span>More</span></button>
 </nav>
 <div id="more" class="more-sheet" hidden>
- <a href="#goals" data-i="target">Goals</a><a href="#notes" data-i="list">Notes</a><a href="#medals" data-i="medal">Medals</a><button type="button" data-a="settings" data-i="gear">Settings</button><button type="button" data-a="tour-start" data-i="spark">How this app works</button>
+ <a href="#goals" data-i="target">Goals</a><a href="#notes" data-i="list">Notes</a><a href="#medals" data-i="medal">Medals</a><a href="#games" data-i="dice">Games</a><button type="button" data-a="settings" data-i="gear">Settings</button><button type="button" data-a="tour-start" data-i="spark">How this app works</button>
 </div>
 <div id="tour"><div id="tour-sp"></div><div id="tour-card"></div></div>
 <main id="main">
@@ -464,6 +465,7 @@ input.f,select.f{min-height:44px;background:rgba(0,0,0,.25);border:1px solid var
 <section class="view" id="v-deadlines" aria-label="Deadlines" hidden></section>
 <section class="view" id="v-notes" aria-label="Notes" hidden></section>
 <section class="view" id="v-medals" aria-label="Medals" hidden></section>
+<section class="view" id="v-games" aria-label="Games" hidden></section>
 </main>
 </div>
 
@@ -623,7 +625,8 @@ flask:'<path d="M9 3h6M10 3v6L4.6 18.8A1.5 1.5 0 0 0 5.9 21h12.2a1.5 1.5 0 0 0 1
 heart:'<path d="M12 20s-7.5-4.6-7.5-10.2A4.2 4.2 0 0 1 12 7.2a4.2 4.2 0 0 1 7.5 2.6C19.5 15.4 12 20 12 20z"/>',
 trash:'<path d="M4 7h16M9.5 7V4.5h5V7M6 7l1 13h10l1-13"/>',
 edit:'<path d="M4 20l4-1L19 8l-3-3L5 16z"/>',
-grip:'<circle cx="8" cy="7" r="1.3"/><circle cx="8" cy="12" r="1.3"/><circle cx="8" cy="17" r="1.3"/><circle cx="16" cy="7" r="1.3"/><circle cx="16" cy="12" r="1.3"/><circle cx="16" cy="17" r="1.3"/>'
+grip:'<circle cx="8" cy="7" r="1.3"/><circle cx="8" cy="12" r="1.3"/><circle cx="8" cy="17" r="1.3"/><circle cx="16" cy="7" r="1.3"/><circle cx="16" cy="12" r="1.3"/><circle cx="16" cy="17" r="1.3"/>',
+dice:'<rect x="4" y="4" width="16" height="16" rx="3"/><circle cx="8.5" cy="8.5" r="1.3"/><circle cx="15.5" cy="8.5" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="8.5" cy="15.5" r="1.3"/><circle cx="15.5" cy="15.5" r="1.3"/>'
 };
 const ic=(n,c)=>'<svg class="i'+(c?' '+c:'')+'" viewBox="0 0 24 24" aria-hidden="true">'+(IC[n]||'')+'</svg>';
 
@@ -1198,7 +1201,7 @@ function hoursBetween(b,w){let bm=tm(b),wm=tm(w);if(bm==null||wm==null)return nu
 
 /* ---------- UI state & render ---------- */
 let VIEW='today',pend=false,rq=false;const UI={wk:'',mo:'',lightAsk:false,allSkills:false,list:'groceries'};
-const VIEWS=['today','week','month','skills','goals','deadlines','notes','medals'];
+const VIEWS=['today','week','month','skills','goals','deadlines','notes','medals','games'];
 function scheduleRender(){if(rq)return;rq=true;requestAnimationFrame(()=>{rq=false;render()})}
 const typing=()=>{const a=document.activeElement;return !!(a&&a.closest&&a.closest('[data-keep]')&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))};
 document.addEventListener('focusout',()=>{if(pend)setTimeout(()=>{if(!typing())render()},0)});
@@ -1207,7 +1210,8 @@ function render(){
  $$('.view').forEach(v=>v.hidden=v.id!=='v-'+VIEW);
  $$('#nav a').forEach(a=>a.classList.toggle('on',a.dataset.v===VIEW||(VIEW==='month'&&a.dataset.v==='week')));
  if(!firstDone){$('#t-head').innerHTML='<p class="mute">Loading your planner…</p>';return}
- try{({today:rToday,week:rWeek,month:rMonth,skills:rSkills,goals:rGoals,deadlines:rDead,notes:rNotes,medals:rMedals}[VIEW]||rToday)()}catch(e){console.error(e)}
+ if(VIEW!=='games'&&GTIMER){clearTimeout(GTIMER);GTIMER=null}
+ try{({today:rToday,week:rWeek,month:rMonth,skills:rSkills,goals:rGoals,deadlines:rDead,notes:rNotes,medals:rMedals,games:rGames}[VIEW]||rToday)()}catch(e){console.error(e)}
  if(!$('#coach').hidden)rCoMsgs();
  if(firstDone&&!ENTERED){ENTERED=true;setTimeout(enterAnim,0)}
  if(!$('#onb').hidden&&ONB.st===0&&(S.planner.settings||Object.keys(S.goals).length))$('#onb').hidden=true;
@@ -1473,6 +1477,49 @@ function checkMedals(celebrate){if(!firstDone||!allConf())return;const st=stats(
  if(celebrate){const id=nw[nw.length-1],l=LAD.find(z=>id.startsWith(z.id)&&/^\d+$/.test(id.slice(z.id.length))),i=+id.slice(l.id.length),m=l.m[i];
   $('#cere-m').innerHTML='<div class="md on" style="--mc:'+RAR[i].c+';background:none;border:0;padding:0"><div class="mdc">'+ic(l.i)+'</div></div>';$('#cere-n').textContent=m[0];$('#cere-d').textContent=RAR[i].n+'. '+m[1]+'.';$('#cere').hidden=false;$('#cere .btn').focus()}}
 function saveSeen(){try{localStorage.setItem(LSK+'seen',JSON.stringify([...SEEN]))}catch(e){}}
+
+/* ---------- games ---------- */
+const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+const GREM=()=>{const v=(S.planner.settings||{}).gameReminder;return v===undefined?30:v};
+let GTIMER=null;
+function gameTimerStart(){clearTimeout(GTIMER);GTIMER=null;const m=GREM();if(!m)return;GTIMER=setTimeout(gameTimerFire,m*60000)}
+function gameTimerFire(){GTIMER=null;openDlg('Time for a break?','<p>You\u2019ve been playing for '+GREM()+' minutes. A short break is good for your eyes and the rest of your day \u2014 want to stop for now, or keep going a bit longer?</p>',null,'<button type="button" class="btn ghost" data-a="game-break-continue">Keep playing</button><button type="button" class="btn" data-a="game-break-stop">Stop for now</button>',true)}
+let QUIZ=null;
+function startQuiz(){QUIZ={qs:shuffle(TRIVIA).slice(0,8),i:0,score:0,picked:null,done:false};gameTimerStart();scheduleRender();setTimeout(()=>{const el=$('#games-quiz');if(el)el.scrollIntoView({behavior:'smooth',block:'start'})},30)}
+function quizHtml(){
+ if(!QUIZ)return '';
+ if(QUIZ.i>=QUIZ.qs.length){
+  if(!QUIZ.done){QUIZ.done=true;if(QUIZ.score>=Math.ceil(QUIZ.qs.length*0.7))setTimeout(()=>burst(innerWidth/2,innerHeight/3,60),0)}
+  return '<div class="card" id="games-quiz" style="margin-top:16px"><h2>Quiz done</h2><p class="mute sm" style="margin-top:6px">You got '+QUIZ.score+' of '+QUIZ.qs.length+' right.</p><div class="row" style="margin-top:12px"><button type="button" class="btn" data-a="quiz-again">Play again</button><button type="button" class="btn ghost" data-a="quiz-exit">Back to games</button></div></div>';
+ }
+ const q=QUIZ.qs[QUIZ.i],picked=QUIZ.picked;
+ return '<div class="card" id="games-quiz" style="margin-top:16px"><div class="ch" style="margin:0"><b class="l">Islamic Quiz</b><span class="dim sm">Question '+(QUIZ.i+1)+' of '+QUIZ.qs.length+'</span></div><p style="margin-top:10px">'+esc(q.q)+'</p><div class="opts">'+q.o.map((opt,i)=>{const cls=picked==null?'':(i===q.a?' ok':(i===picked?' no':''));return '<button type="button" class="opt'+cls+'" data-a="quiz-opt" data-i="'+i+'"'+(picked!=null?' disabled':'')+'>'+esc(opt)+'</button>'}).join('')+'</div>'+(picked!=null?('<p class="dim sm" style="margin-top:8px">'+(picked===q.a?'Correct. ':'Not quite. ')+esc(q.x)+'</p><div class="row" style="margin-top:10px"><button type="button" class="btn" data-a="quiz-next">'+(QUIZ.i+1>=QUIZ.qs.length?'See my score':'Next question')+'</button></div>'):'<p class="dim sm" style="margin-top:8px">One wrong turn won\u2019t end it \u2014 just pick your best answer.</p>')+'</div>';
+}
+function gameTile(g,icon,title,desc,ready){
+ return '<button type="button" class="card" style="background:none;border:1px solid var(--line);color:inherit;text-align:left;cursor:pointer;width:100%;font:inherit" data-a="'+(ready?'game-open':'game-soon')+'" data-g="'+g+'"><div class="hero-ic" style="margin-bottom:8px">'+ic(icon)+'</div><h2 style="margin:0;font-size:17px">'+esc(title)+'</h2><p class="mute sm" style="margin-top:4px">'+esc(desc)+'</p>'+(ready?'':'<span class="dim sm" style="display:inline-block;margin-top:8px">Coming soon</span>')+'</button>';
+}
+function rGames(){
+ const signedIn=dbSignedIn(),friends=strip(S.meta.friends||{}),names=Object.keys(friends),rem=GREM();
+ let html='<div class="vh"><div><p class="mute">Quiz yourself, or play a classic with a friend</p><h1>'+ic('dice')+' Games</h1></div></div>';
+ html+='<div class="card"><div class="ch" style="margin:0"><b class="l">Break reminder</b><button type="button" class="lnk" data-a="game-rem">Change</button></div><p class="mute sm" style="margin-top:6px">'+(rem?('We\u2019ll check in after '+rem+' minutes of play \u2014 you choose whether to stop.'):'Off for now \u2014 we won\u2019t interrupt you.')+'</p></div>';
+ if(!signedIn){
+  html+='<div class="card" style="margin-top:14px"><h2>'+ic('people')+' Friends</h2><p class="mute sm" style="margin-top:6px">Sign in to add friends and play Chess, Ludo and Carrom together online.</p><button type="button" class="btn" style="margin-top:10px" data-a="acct-google">Sign in with Google</button></div>';
+ }else{
+  html+='<div class="card" style="margin-top:14px"><h2>'+ic('people')+' Friends</h2>'
+   +'<p class="mute sm" style="margin-top:6px">Your code \u2014 share it so a friend can add you.</p>'
+   +'<div class="row" style="margin-top:8px;align-items:center;gap:8px;flex-wrap:nowrap"><code style="font-size:12px;word-break:break-all;background:var(--w08);padding:8px 10px;border-radius:8px;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+esc(FBUID)+'</code><button type="button" class="btn ghost" data-a="code-copy">Copy</button></div>'
+   +'<button type="button" class="lnk" style="margin-top:10px" data-a="friend-add">'+ic('plus')+' Add a friend by their code</button>'
+   +(names.length?('<div class="pills" style="margin-top:12px">'+names.map(id=>'<span class="pill on" style="--c:var(--a1)"><span>'+esc((friends[id]||{}).name||'Friend')+'</span><button type="button" class="ib" data-a="friend-del" data-id="'+esc(id)+'" aria-label="Remove friend" style="min-height:0;width:20px;height:20px;margin-left:2px">'+ic('x')+'</button></span>').join('')+'</div>'):'<p class="dim sm" style="margin-top:10px">No friends added yet.</p>')
+   +'</div>';
+ }
+ html+='<div style="display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));margin-top:16px">'
+  +gameTile('quiz','star','Islamic Quiz','A quick quiz on the Quran, prophets and the pillars.',true)
+  +gameTile('chess','knight','Chess','Play a friend online. Coming next.',false)
+  +gameTile('ludo','dice','Ludo','Play a friend online. Coming next.',false)
+  +gameTile('carrom','target','Carrom','Play a friend online. Coming next.',false)
+  +'</div>';
+ $('#v-games').innerHTML=html+quizHtml();
+}
 
 /* ---------- undo, receipts, toast ---------- */
 const UNDO={};
@@ -1852,7 +1899,20 @@ const A={
  'cal-prev':()=>calNav(-1),'cal-next':()=>calNav(1),'cal-today':()=>{UI.wk='';UI.mo='';render()},
  'day-open':b=>dayDlg(b.dataset.k),'dlg-x':()=>DLG.close(),'copy-data':()=>copyData(),'dl-data':()=>dlData(),restore:()=>restoreDlg(),
  'medal-ok':()=>{$('#cere').hidden=true},
- install:()=>{if(!DESK||!DESK.install)return;Promise.resolve(DESK.install.request()).then(()=>initDesk()).catch(()=>toast('Install did not finish. Try again from the Claude desktop app.'))}
+ install:()=>{if(!DESK||!DESK.install)return;Promise.resolve(DESK.install.request()).then(()=>initDesk()).catch(()=>toast('Install did not finish. Try again from the Claude desktop app.'))},
+ 'game-open':b=>{if(b.dataset.g==='quiz')startQuiz()},
+ 'game-soon':()=>toast('Building this one next \u2014 check back soon.'),
+ 'quiz-opt':b=>{if(!QUIZ||QUIZ.picked!=null)return;const i=+b.dataset.i;QUIZ.picked=i;if(i===QUIZ.qs[QUIZ.i].a)QUIZ.score++;scheduleRender()},
+ 'quiz-next':()=>{if(!QUIZ)return;QUIZ.i++;QUIZ.picked=null;scheduleRender()},
+ 'quiz-again':()=>startQuiz(),
+ 'quiz-exit':()=>{QUIZ=null;clearTimeout(GTIMER);GTIMER=null;scheduleRender()},
+ 'code-copy':()=>{if(!FBUID)return;(navigator.clipboard&&navigator.clipboard.writeText?navigator.clipboard.writeText(FBUID):Promise.reject()).then(()=>toast('Code copied.')).catch(()=>toast('Could not copy \u2014 select and copy it by hand.'))},
+ 'friend-add':()=>{openDlg('Add a friend','<label>Friend\u2019s code<input name="fcode" autocomplete="off" placeholder="Paste the code they shared"></label><label style="margin-top:10px;display:block">Their name<input name="fname" autocomplete="off" placeholder="e.g. Ahmed"></label>',f=>{const code=(f.fcode||'').trim(),name=(f.fname||'').trim();if(!code||code.length<10){toast('That code looks too short \u2014 ask your friend to double-check it.');return}if(code===FBUID){toast('That\u2019s your own code.');return}const cur=clone(strip(S.meta.friends||{}));cur[code]={name:name||'Friend',since:Date.now()};setDoc('meta','friends',cur);toast('Friend added.')})},
+ 'friend-del':b=>{const cur=clone(strip(S.meta.friends||{}));delete cur[b.dataset.id];setDoc('meta','friends',cur)},
+ 'game-rem':()=>{const cur=GREM();openDlg('Break reminder','<p class="mute sm">We\u2019ll show a gentle reminder after this much time playing, so a game doesn\u2019t eat your whole evening. You always choose whether to stop or keep going.</p><div class="pills" style="margin-top:10px">'+[0,15,30,60].map(m=>'<button type="button" class="pill'+(cur===m?' on':'')+'" style="--c:var(--a1)" data-a="game-rem-set" data-m="'+m+'">'+(m===0?'Off':m+' min')+'</button>').join('')+'</div>',null,'',true)},
+ 'game-rem-set':b=>{const m=+b.dataset.m,s=strip(S.planner.settings||{});setDoc('planner','settings',Object.assign(s,{gameReminder:m}));DLG.close();gameTimerStart();toast(m?('We\u2019ll check in after '+m+' minutes.'):'Break reminders are off.');scheduleRender()},
+ 'game-break-stop':()=>{DLG.close();QUIZ=null;location.hash='#today'},
+ 'game-break-continue':()=>{DLG.close();gameTimerStart()}
 };
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;const f=A[b.dataset.a];if(!f)return;if(b.tagName==='A')e.preventDefault();try{f(b,e)}catch(err){console.error(err)}});
 document.addEventListener('click',e=>{const m=$('#more');if(!m.hidden&&!e.target.closest('#more')&&!e.target.closest('[data-a=more]'))m.hidden=true},true);
