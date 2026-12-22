@@ -40,14 +40,24 @@ def main():
     insert_at = idx + len(marker)
     src = src[:insert_at] + SIGNING_CONFIG + src[insert_at:]
 
-    old_release_block = "        release {\n            minifyEnabled true,"
     # Match whatever whitespace the template actually uses for the release block.
     needle = "release {\n            minifyEnabled true"
     if needle not in src:
         sys.exit("could not find the release buildType block to attach signingConfig to")
+    # Every prior build of this app (always assembleDebug) ran unminified, so
+    # this is the first time R8 would touch it. Capacitor's own plugin bridge
+    # relies on reflection to discover plugin classes at runtime, and without
+    # carefully audited keep rules for every plugin (including third-party
+    # ones like @capacitor-firebase/authentication), R8 shrinking/obfuscation
+    # can silently break native plugin calls and page layout while still
+    # producing an app that installs and partially renders -- exactly what
+    # broke the UI and native Google Sign-In button in the first minified
+    # build. There's no real benefit to shrinking a thin WebView wrapper
+    # whose actual logic lives in www/index.html, so turn it off rather than
+    # chase keep-rule gaps one plugin at a time.
     src = src.replace(
         needle,
-        "release {\n            signingConfig signingConfigs.release\n            minifyEnabled true",
+        "release {\n            signingConfig signingConfigs.release\n            minifyEnabled false",
         1,
     )
 
