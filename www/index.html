@@ -1708,7 +1708,7 @@ const A={
  fill:b=>{const i=$('#cmp');i.value=b.dataset.t;i.focus()},'cmp-stop':()=>cmpCtl&&cmpCtl.abort(),
  undo:b=>undoLine(b.dataset.b,+b.dataset.i),'undo-all':b=>undoAll(b.dataset.b),
  'toast-undo':()=>{if(toastRecs){[...toastRecs].reverse().forEach(undoRec);toastRecs=null;$('#toast').hidden=true}},
- mood:b=>{const k=todayK(),m=b.dataset.m,cur=day(k).mood;const recs=[setDay(k,['mood'],cur===m?undefined:m)];if(cur!==m&&['rain','storm'].includes(m)){recs.push(setDay(k,['lightNo'],undefined));UI.lightAsk=!day(k).light}else if(!['rain','storm'].includes(m))UI.lightAsk=false;render()},
+ mood:b=>{const k=todayK(),m=b.dataset.m,cur=day(k).mood,on=cur!==m,lab=(MOODS.find(x=>x[0]===m)||[])[1]||m;const recs=[setDay(k,['mood'],on?m:undefined)];let extra='';if(on&&['rain','storm'].includes(m)){recs.push(setDay(k,['lightNo'],undefined));UI.lightAsk=!day(k).light;if(UI.lightAsk)extra=' See the light-day option below.'}else if(!['rain','storm'].includes(m))UI.lightAsk=false;toast(on?'Marked today as '+lab+'.'+extra:'Mood cleared.',recs);render()},
  'light-yes':()=>lightYes(),'light-no':()=>{UI.lightAsk=false;setDay(todayK(),['lightNo'],true)},
  'light-off':()=>{const k=todayK();const r=setDay(k,['light'],undefined);UI.lightAsk=false;setDay(k,['lightNo'],true);toast('Back to a full day. Moved tasks stay on tomorrow.',r)},
  'light-coach':()=>{openCoach('main');coachSend('Rough day today. Help me decide what to keep and what to move.')},
