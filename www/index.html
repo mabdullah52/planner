@@ -125,6 +125,9 @@ body::before{content:"";position:fixed;inset:-25%;z-index:-1;pointer-events:none
 .opt{display:flex;gap:10px;align-items:center;min-height:54px;padding:10px 14px;border-radius:16px;border:1px solid var(--line);background:var(--card);font-weight:600;text-align:left;transition:border-color .2s,background .2s,transform .15s}
 .opt .i{color:var(--a2)}
 .opt.on{border-color:var(--a1);background:color-mix(in srgb,var(--a1) 20%,transparent)}
+.opt.ok{border-color:#22c55e;background:color-mix(in srgb,#22c55e 18%,transparent)}
+.opt.no{border-color:#f43f5e;background:color-mix(in srgb,#f43f5e 14%,transparent)}
+.opt:disabled{opacity:1;cursor:default}
 .sw{display:grid;grid-template-columns:repeat(auto-fill,minmax(100px,1fr));gap:10px;margin-top:14px}
 .swb{display:grid;gap:8px;padding:10px;border-radius:16px;border:1px solid var(--line);background:var(--card);font-weight:600;font-size:14px;transition:border-color .2s,transform .15s}
 .swb i{height:42px;border-radius:11px;display:block}
@@ -166,6 +169,14 @@ main{padding:18px max(16px,3vw) 120px;max-width:1240px;width:100%;margin:0 auto}
 .more-sheet{position:fixed;right:12px;bottom:calc(76px + env(safe-area-inset-bottom,0px));z-index:40;display:grid;gap:4px;padding:8px;min-width:200px;border-radius:18px;background:var(--bg2);border:1px solid var(--line);box-shadow:0 18px 50px rgba(0,0,0,.45)}
 .more-sheet a,.more-sheet button{display:flex;align-items:center;gap:10px;min-height:44px;padding:8px 12px;border-radius:12px;color:var(--ink);text-decoration:none;background:none;border:0;font-weight:600;text-align:left}
 .more-sheet a:hover,.more-sheet button:hover{background:var(--card2)}
+#tour{position:fixed;inset:0;z-index:95;display:none;pointer-events:none}
+#tour.show{display:block}
+#tour-sp{position:fixed;border-radius:14px;box-shadow:0 0 0 9999px rgba(0,0,0,.65);transition:left .35s,top .35s,width .35s,height .35s}
+#tour-card{position:fixed;width:280px;max-width:calc(100vw - 20px);background:var(--bg2);border:1px solid var(--line);border-radius:16px;padding:16px;box-shadow:0 20px 50px -18px rgba(0,0,0,.6);pointer-events:auto;opacity:0;transition:opacity .2s,top .35s,left .35s}
+#tour-card h3{margin:0 0 6px;font-size:17px}
+#tour-card p{margin:0 0 14px;color:var(--mute);font-size:14px;line-height:1.4}
+#tour-card .tn{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+#tour-card .tn .row{display:flex;gap:6px}
 @media(min-width:900px){.shell{grid-template-columns:210px minmax(0,1fr)}.rail{position:sticky;top:65px;align-self:start;flex-direction:column;justify-content:flex-start;gap:4px;height:calc(100vh - 65px);padding:16px 12px;border-top:0;border-right:1px solid var(--line);background:transparent;backdrop-filter:none;-webkit-backdrop-filter:none}.rail a,.rail button{flex-direction:row;gap:12px;font-size:15px;padding:10px 12px;min-height:46px}.rail .x{display:flex!important}.rail .more{display:none!important}main{padding-bottom:48px}}
 </style>
 <header class="top">
@@ -189,8 +200,9 @@ main{padding:18px max(16px,3vw) 120px;max-width:1240px;width:100%;margin:0 auto}
  <button type="button" class="more" data-a="more" data-i="dots" aria-label="More sections"><span>More</span></button>
 </nav>
 <div id="more" class="more-sheet" hidden>
- <a href="#goals" data-i="target">Goals</a><a href="#notes" data-i="list">Notes</a><a href="#medals" data-i="medal">Medals</a><button type="button" data-a="settings" data-i="gear">Settings</button>
+ <a href="#goals" data-i="target">Goals</a><a href="#notes" data-i="list">Notes</a><a href="#medals" data-i="medal">Medals</a><button type="button" data-a="settings" data-i="gear">Settings</button><button type="button" data-a="tour-start" data-i="spark">How this app works</button>
 </div>
+<div id="tour"><div id="tour-sp"></div><div id="tour-card"></div></div>
 <main id="main">
 
 <section class="view" id="v-today" aria-label="Today">
@@ -731,6 +743,32 @@ const ASMA=[
 {n:"Al-Ghani",ar:"الغني",en:"The Self-Sufficient, who needs nothing",note:"He doesn't need your worship, your sadaqah, your deeds, you do. Let that keep you humble, not guilty."},
 {n:"As-Sabur",ar:"الصبور",en:"The Most Patient",note:"If you're frustrated with how slow your own progress is, remember how patient He is with you."}
 ];
+const TRIVIA=[
+{q:"How many pillars does Islam have?",o:["3","4","5","6"],a:2,x:"Shahadah, Salah, Zakah, Sawm and Hajj — five in all."},
+{q:"Which is the first surah of the Quran?",o:["Al-Baqarah","Al-Fatiha","Al-Ikhlas","Yasin"],a:1,x:"Al-Fatiha, 'The Opening', is recited in every unit of every prayer."},
+{q:"How many surahs does the Quran have?",o:["99","100","114","120"],a:2,x:"The Quran has 114 surahs."},
+{q:"In which month was the Quran first revealed?",o:["Rajab","Shaban","Ramadan","Muharram"],a:2,x:"The revelation began in Ramadan, on Laylat al-Qadr."},
+{q:"Which prophet is known as the father of prophets?",o:["Ibrahim","Nuh","Adam","Musa"],a:0,x:"Ibrahim (AS) is called Abu al-Anbiya, the father of the prophets, since many later prophets descend from him."},
+{q:"Which prophet could understand the speech of animals?",o:["Dawud","Sulaiman","Yunus","Yusuf"],a:1,x:"Sulaiman (AS) was given the ability to understand and command animals and jinn."},
+{q:"Which prophet was swallowed by a whale?",o:["Yunus","Yusuf","Ayyub","Idris"],a:0,x:"Prophet Yunus (AS), known also as Dhun-Nun, was swallowed by a great fish."},
+{q:"Which direction do Muslims face in prayer?",o:["Jerusalem","Mecca","Medina","Najaf"],a:1,x:"Muslims face the Kaaba in Mecca, a direction called the Qibla."},
+{q:"How many times a day do Muslims pray the obligatory prayers?",o:["3","4","5","7"],a:2,x:"Fajr, Dhuhr, Asr, Maghrib and Isha — five obligatory prayers a day."},
+{q:"What is the Islamic declaration of faith called?",o:["Shahadah","Tashahhud","Takbir","Tasbih"],a:0,x:"The Shahadah is the testimony that there is no god but Allah and Muhammad is His messenger."},
+{q:"In which city was the Prophet Muhammad (SAW) born?",o:["Medina","Mecca","Taif","Jerusalem"],a:1,x:"He was born in Mecca, in the Year of the Elephant."},
+{q:"What is the name of the migration from Mecca to Medina?",o:["Hijrah","Isra","Miraj","Fath"],a:0,x:"The Hijrah marks the start of the Islamic lunar calendar."},
+{q:"Which night is considered better than a thousand months?",o:["Laylat al-Qadr","Laylat al-Bara'ah","Isra and Miraj night","Ashura night"],a:0,x:"Laylat al-Qadr, in the last ten nights of Ramadan, is described in the Quran as better than a thousand months."},
+{q:"What is the name of the obligatory charity in Islam?",o:["Sadaqah","Zakah","Fidyah","Kaffarah"],a:1,x:"Zakah is a fixed obligatory portion of wealth given to those in need each year."},
+{q:"Which prophet built the Kaaba with his son?",o:["Nuh and Sam","Ibrahim and Ismail","Musa and Harun","Dawud and Sulaiman"],a:1,x:"Ibrahim (AS) and his son Ismail (AS) raised the foundations of the Kaaba."},
+{q:"What is the fasting month of Islam called?",o:["Shawwal","Rajab","Ramadan","Dhul Hijjah"],a:2,x:"Ramadan is the month Muslims fast from dawn to sunset."},
+{q:"Which pilgrimage is obligatory once in a lifetime if able?",o:["Umrah","Hajj","Ziyarah","Rihla"],a:1,x:"Hajj to Mecca is obligatory once in a lifetime for those who are able."},
+{q:"Which angel brought revelation to the Prophet Muhammad (SAW)?",o:["Mikail","Israfil","Jibril","Malik"],a:2,x:"Angel Jibril (Gabriel) was the angel of revelation."},
+{q:"What does the word 'Quran' mean?",o:["The Recitation","The Guidance","The Light","The Remembrance"],a:0,x:"Quran comes from an Arabic root meaning to recite or read."},
+{q:"Which prophet is especially associated with patience in hardship and illness?",o:["Ayyub","Zakariya","Yahya","Ilyas"],a:0,x:"Prophet Ayyub (Job) (AS) is the example of patience through prolonged illness and loss."},
+{q:"How many of the Prophet Muhammad's (SAW) companions are promised Paradise by name, a famous group known as the 'Asharah Mubashsharah'?",o:["Ten","Twelve","Seven","Four"],a:0,x:"Ten companions were given the glad tidings of Paradise by name, known as the Asharah Mubashsharah."},
+{q:"Which surah is known as the 'Heart of the Quran'?",o:["Ar-Rahman","Yasin","Al-Mulk","Al-Waqiah"],a:1,x:"Surah Yasin is popularly called the heart of the Quran."},
+{q:"What is the Arabic word for the testimony of faith's twin declaration, 'There is no god but Allah'?",o:["La ilaha illallah","Alhamdulillah","Subhanallah","Bismillah"],a:0,x:"'La ilaha illallah' is the core declaration at the heart of the Shahadah."},
+{q:"Which month comes right after Ramadan?",o:["Shaban","Shawwal","Dhul Qadah","Muharram"],a:1,x:"Shawwal follows Ramadan, and begins with Eid al-Fitr."}
+];
 const AZK={m:[
 {n:1,ar:"",tr:"Ayat al-Kursi",en:"Recite Ayat al-Kursi, Surah al-Baqarah 2:255."},
 {n:3,ar:"",tr:"Surah al-Ikhlas, al-Falaq and an-Nas",en:"Recite each of the last three surahs three times."},
@@ -839,6 +877,12 @@ function curStreak(){const T=todayK();let n=0,k=addD(T,-1);
 function yearHeat(weeks){weeks=weeks||26;const T=todayK();const days=weeks*7,out=[];
  for(let i=days-1;i>=0;i--){const k=addD(T,-i);const d=S.days[k];out.push({k,pct:d?scorePct(k):-1,future:k>T})}
  return out}
+const triviaQ=k=>TRIVIA[dayIdx(k,TRIVIA.length)];
+const triviaOk=(k)=>{const t=(S.days[k]||{}).trivia;return t&&t.i===triviaQ(k).a};
+function triviaStreak(){const T=todayK();let n=0,k=addD(T,-1);
+ while(n<1000){if(!(S.days[k]||{}).trivia)break;if(triviaOk(k)){n++;k=addD(k,-1);continue}break}
+ if(triviaOk(T))n++;
+ return n}
 
 const COACHES=[
 {id:'deen',n:'Deen coach',i:'book',intro:'Prayer, Quran, azkar and character, one step at a time.',role:'You help him grow as a Muslim: prayers on time, Fajr, Quran, azkar, character, halal habits and good manners with family. Use only well-known authentic sources (the Quran, Sahih al-Bukhari, Sahih Muslim and the other major collections) and name them. Never invent or guess a hadith, a wording or a reference; if you are not sure, say so. For rulings (fiqh) or personal religious questions, tell him to ask a qualified scholar he trusts.',q:['How do I never miss Fajr?','Make me a Quran plan to finish this year','Teach me one dua for today']},
@@ -1093,6 +1137,8 @@ function hij(k){if(ST().deen===false)return '';try{return '<p class="dim sm" sty
 function scoreHtml(k){const p=scorePct(k),ws=weekStart(k);const q=[...Array(7)].map((_,i)=>{const x=addD(ws,i);return '<i title="'+fD(x)+'" style="--a:'+(x<=k&&S.days[x]?scorePct(x)/100:0)+'"></i>'}).join('');
  return '<button type="button" class="score" data-a="score" style="background:none;border:0;color:inherit;text-align:left;padding:0" aria-label="Today\'s score '+p+'%, see what is left"><span class="ring" style="--p:'+p+'"><b>'+p+'%</b></span><span><b>Today\'s score</b><br><span class="dim sm">'+(p>=80?'A top-1% day':'80% makes a top-1% day')+'</span><span class="wkq" aria-hidden="true">'+q+'</span></span></button>'}
 function rDeen(k){if(ST().deen===false){$('#t-deen').innerHTML='';return}const d=day(k),hb=d.habits||{},w=wd(k),hd=HADITH[dayIdx(k,HADITH.length)],wy=WAYS[dayIdx(k,WAYS.length)],qt=QUOTES[(dayIdx(k,QUOTES.length)+5)%QUOTES.length],ay=AYAH[dayIdx(k,AYAH.length)],am=ASMA[dayIdx(k,ASMA.length)],q=qada(),qOwed=QK.filter(([kk])=>q[kk]>0),isF=ST().gender==='female',cy=isF?cycleStats():null;
+ const tq=triviaQ(k),ta=d.trivia,tstreak=triviaStreak();
+ const triviaHtml='<div class="dsec"><div class="ch" style="margin:0"><b class="l">Guess it: today\'s Islam quiz</b>'+(tstreak?'<span class="dim sm">'+tstreak+'-day streak</span>':'')+'</div><p style="margin-top:6px">'+esc(tq.q)+'</p><div class="opts">'+tq.o.map((opt,i)=>{const cls=!ta?'':(i===tq.a?' ok':(i===ta.i?' no':''));return '<button type="button" class="opt'+cls+'" data-a="trivia" data-i="'+i+'"'+(ta?' disabled':'')+'>'+esc(opt)+'</button>'}).join('')+'</div>'+(ta?'<p class="dim sm" style="margin-top:8px">'+(ta.i===tq.a?'Correct. ':'Not quite. ')+esc(tq.x)+'</p>':'<p class="dim sm" style="margin-top:8px">One question a day, same for everyone using Niyyah today.</p>')+'</div>';
  const pages=+d.quran||0,g=qGoal(k);let tot=0;Object.values(S.days).forEach(x=>tot+=+x.quran||0);const kh=Math.floor(tot/604),rem=tot%604;
  const pills=deenFor(k).filter(x=>x.k!=='quran').map(x=>{const on=!!hb[x.k];return '<button type="button" class="pill'+(on?' on':'')+'" style="--c:var(--a1)" data-a="'+(x.dz?'azkar':x.cnt?'tasbih':'deen')+'" data-k="'+x.k+'"'+(x.dz?' data-z="'+x.dz+'"':'')+' aria-pressed="'+on+'">'+(on?ic('check'):'')+'<span>'+esc(x.n)+'</span>'+(x.opt?'<span class="dim sm">extra</span>':'')+'</button>'}).join('');
  const tip=w===6||w===2?'<p class="mute sm" style="margin-top:8px">Tomorrow is '+(w===6?'Monday':'Thursday')+', a Sunnah fasting day. Fast if your exams and gym allow it.</p>':w===4?'<p class="mute sm" style="margin-top:8px">It\'s Friday: Surah al-Kahf, lots of salawat, and Jumu\'ah.</p>':'';
@@ -1101,6 +1147,7 @@ function rDeen(k){if(ST().deen===false){$('#t-deen').innerHTML='';return}const d
  +'<p class="dim sm" style="margin-top:10px"><b style="color:var(--acc)">'+esc(am.n)+'</b> <span lang="ar">'+am.ar+'</span> — '+esc(am.en)+'. '+esc(am.note)+'</p></div>'
  +'<b class="sm mute">Hadith of the day</b><blockquote class="hq" style="margin-top:6px">'+esc(hd[0])+'</blockquote><p class="dim sm">'+esc(hd[1])+'. Meaning in plain English.</p>'
  +'<div class="dsec"><b class="l">Today\'s Sunnah</b><p>'+esc(wy)+'</p></div>'
+ +triviaHtml
  +'<div class="dsec"><b class="l">More azkar</b><p class="mute sm">Waking up, before sleep, entering or leaving home or the masjid, eating, distress and more.</p><button type="button" class="lnk" data-a="azcat">'+ic('book')+' Browse all azkar</button></div>'
  +'<div class="dsec"><b class="l">Push for today</b><p style="font-family:var(--d);font-size:20px;line-height:1.3">'+esc(qt[0])+'</p><p class="dim sm">'+esc(qt[1])+'</p></div>'
  +'<div class="dsec"><b class="l">Quran today, goal '+g+' pages</b><div class="qc"><button type="button" class="ib" data-a="quran" data-v="-1" aria-label="One page less">−</button><span class="big2">'+pages+'</span><button type="button" class="ib" data-a="quran" data-v="1" aria-label="One page more">'+ic('plus')+'</button><span class="mute sm">'+(pages>=g?'Goal done today.':'pages read')+'<br>Khatam '+(kh+1)+': '+rem+' of 604 pages ('+Math.round(rem/6.04)+'%)</span></div><a class="lnk" href="https://quran.com" target="_blank" rel="noopener">Open quran.com with translation</a></div>'
@@ -1651,6 +1698,7 @@ const A={
  'exempt-tog':()=>{const k=todayK();setDay(k,['exempt'],!day(k).exempt||undefined);setTimeout(()=>checkMedals(true),300)},
  'cycle-tog':()=>{const k=todayK(),on=!day(k).cyclePeriod;const recs=[setDay(k,['cyclePeriod'],on||undefined)];if(on)recs.push(setDay(k,['exempt'],true));setTimeout(()=>checkMedals(true),300)},
  'cycle-qada':()=>{const n=cycleStats().lastLen;if(!n)return;const q=qada();q.fast=Math.max(0,(+q.fast||0)+n);setDoc('planner','qada',q);toast(n+' day(s) added to Qada fasts.')},
+ trivia:b=>{const k=todayK();if(day(k).trivia)return;const i=+b.dataset.i,recs=[setDay(k,['trivia'],{i})];if(i===triviaQ(k).a)setTimeout(()=>burst(innerWidth/2,innerHeight/3,40),0);scheduleRender()},
  coach:b=>{$('#more').hidden=true;openCoach(b.dataset.c||coachId)},'coach-close':()=>{$('#coach').hidden=true;if(DICT&&DICT.active())DICT.stop().catch(()=>{})},
  'co-pick':b=>openCoach(b.dataset.c),'co-q':b=>{coachSend(b.dataset.t)},'co-yes':b=>coDecide(+b.dataset.m,+b.dataset.p,true),'co-no':b=>coDecide(+b.dataset.m,+b.dataset.p,false),'co-stop':()=>coCtl&&coCtl.abort(),
  settings:()=>openSettings(),more:()=>{$('#more').hidden=!$('#more').hidden},
@@ -1776,9 +1824,9 @@ function lookHtml(s){const cur=THP||s.theme||'aurora',has=s.lat!=null&&s.lat!=='
  +'<input type="hidden" name="lat" value="'+esc(has?s.lat:'')+'"><input type="hidden" name="lng" value="'+esc(has?s.lng:'')+'"><div class="row"><button type="button" class="btn ghost" data-a="geo-set">Use my location for live prayer times</button><span class="dim sm" id="geo-l">'+(has?'Location saved \u2014 prayer times update live by date.':'')+'</span></div><h3>Workouts</h3><p class="dim sm">Save your other settings first: this opens a separate editor.</p><div class="row"><button type="button" class="btn ghost" data-a="split">'+ic('dumb')+' Edit my workout week</button></div>'}
 /* first-run setup */
 let ONB={shown:false};
-const OBS=()=>['wel','faith','name','sleep','gym'].concat(ONB.deen?['pray']:[]).concat(['look','done']);
+const OBS=()=>['wel','faith','name','gender','sleep','gym'].concat(ONB.deen?['pray']:[]).concat(['look','done']);
 function showOnb(auto){if(auto&&(ONB.shown||!allConf()))return;
- ONB={shown:true,st:0,split:'ppl',name:'',kind:'study',wake:'06:30',bed:'23:00',gym:'morning',gm:'60',deen:null,pr:{fajr:'',zuhr:'',asr:'',maghrib:'',isha:''},lat:'',lng:'',theme:lsGet(LSK+'theme')||'aurora'};
+ ONB={shown:true,st:0,split:'ppl',name:'',kind:'study',gender:'',wake:'06:30',bed:'23:00',gym:'morning',gm:'60',deen:null,pr:{fajr:'',zuhr:'',asr:'',maghrib:'',isha:''},lat:'',lng:'',theme:lsGet(LSK+'theme')||'aurora'};
  $('#onb').hidden=false;rOnb()}
 function obRead(){$$('#onb [name]').forEach(i=>{const n=i.name;if(n.startsWith('p_'))ONB.pr[n.slice(2)]=i.value;else if(i.type==='checkbox')ONB[n]=i.checked;else ONB[n]=i.value})}
 function obOpt(f,v,ic2,lab,sub){return '<button type="button" class="opt'+(String(ONB[f])===String(v)?' on':'')+'" data-a="ob-opt" data-f="'+f+'" data-v="'+v+'">'+ic(ic2)+'<span>'+lab+(sub?'<br><span class="dim sm" style="font-weight:500">'+sub+'</span>':'')+'</span></button>'}
@@ -1788,13 +1836,14 @@ function rOnb(){const O=ONB,L=OBS();O.st=Math.min(O.st,L.length-1);const s=O.st,
  else if(key==='faith')h='<h2>Are you Muslim?</h2><p class="mute">We ask so your planner fits your day. Your answer stays on your device.</p><div class="opts">'+obOpt('deen',true,'book','Yes, I\'m Muslim')+obOpt('deen',false,'x','No')+'</div>'
   +(O.deen===true?'<div class="ob-step"><p style="margin-top:18px;font-weight:700">Your deen, built into your day</p><div class="feat"><div>'+ic('clock')+'The five prayers on your timeline, with times for your city</div><div>'+ic('sun')+'Morning and evening azkar with tap counters, Arabic and meaning</div><div>'+ic('book')+'A Quran tracker that counts your pages to a full khatam</div><div>'+ic('spark')+'A new hadith, Sunnah and reminder from the Quran every day</div><div>'+ic('cal')+'Friday Surah al-Kahf, and Monday and Thursday fasting reminders</div><div>'+ic('medal')+'Medals for Fajr streaks, azkar and Quran</div></div></div>':O.deen===false?'<p class="mute" style="margin-top:18px">No problem. Your planner will focus on study, work, fitness and habits, with no religious content.</p>':'');
  else if(key==='name')h='<h2>Who\'s planning?</h2><label>Your first name<input name="name" maxlength="40" value="'+esc(O.name)+'" placeholder="e.g. Sara" autocomplete="given-name"></label><p class="mute" style="margin-top:16px">What fills most of your day?</p><div class="opts">'+obOpt('kind','study','grad','Study','Classes and exams')+obOpt('kind','work','brief','Work','A job or a business')+obOpt('kind','both','people','Both','Studying and working')+'</div>';
+ else if(key==='gender')h='<h2>One more thing.</h2><p class="mute">So we know whether to show a cycle tracker for timing make-up prayers and fasts.</p><div class="opts">'+obOpt('gender','female','people','Female')+obOpt('gender','male','people','Male')+obOpt('gender','','x','Prefer not to say')+'</div><p class="dim sm" style="margin-top:14px">Stored only on your own device(s). You can change this any time in Settings.</p>';
  else if(key==='sleep')h='<h2>Your sleep.</h2><p class="mute">The day is built between these two times. You can change them any time.</p><div class="two"><label>Wake up at<input type="time" name="wake" value="'+esc(O.wake)+'"></label><label>Lights out at<input type="time" name="bed" value="'+esc(O.bed)+'"></label></div>';
  else if(key==='gym')h='<h2>Moving your body.</h2><p class="mute">When do you want to train?</p><div class="opts">'+obOpt('gym','morning','sun','Mornings','Right after waking')+obOpt('gym','evening','moon','Evenings','Around 5 pm')+obOpt('gym','none','x','Not now','A short walk instead')+'</div>'+(O.gym!=='none'?'<p class="mute" style="margin-top:16px">How long?</p><div class="opts">'+obOpt('gm','30','clock','30 minutes')+obOpt('gm','45','clock','45 minutes')+obOpt('gm','60','clock','60 minutes')+obOpt('gm','75','clock','75 minutes')+'</div><p class="mute" style="margin-top:16px">Your split. You can edit every day later.</p><div class="opts">'+Object.entries(GPRE).map(([k,v])=>obOpt('split',k,'dumb',v.n)).join('')+'</div>':'');
  else if(key==='pray')h='<h2>Your prayer times.</h2><p class="mute">Your day is planned around these. Fill them from your location, or type your mosque\'s times.</p><div class="row" style="margin-top:14px"><button type="button" class="btn ghost" data-a="ob-geo">'+ic('clock')+' Fill times from my location</button></div><div class="two">'+PRAY.map(([k,n])=>'<label>'+n+'<input type="time" name="p_'+k+'" value="'+esc(O.pr[k]||'')+'"></label>').join('')+'</div><p class="dim sm" style="margin-top:8px">Leave a box empty to skip it. You can edit them in Settings.</p>';
  else if(key==='look')h='<h2>Pick your colours.</h2><p class="mute">Tap one to preview it. You can switch in Settings later.</p><div class="sw">'+THM.map(t=>'<button type="button" class="swb'+(t[0]===O.theme?' on':'')+'" data-a="theme" data-t="'+t[0]+'"><i style="background:linear-gradient(135deg,'+t[2]+','+t[3]+')"></i>'+t[1]+'</button>').join('')+'</div>';
  else h='<div class="hero-ic">'+ic('check')+'</div><h2>'+(O.name?esc(O.name.split(' ')[0])+', you\'re set.':'You\'re set.')+'</h2><p class="mute">Your day runs from '+fTs(O.wake)+' to '+fTs(O.bed)+(O.gym!=='none'?', with a '+O.gm+'-minute workout in the '+O.gym:'')+(O.deen?', built around your prayers':'')+'. Every block can be moved, shortened or skipped, and the rest of the day adjusts.</p><p class="mute" style="margin-top:10px">Next: add your goals and deadlines, and in Settings paste your own AI key so the coach and quizzes work.</p>';
  const dots='<div class="ob-dots">'+L.map((_,i)=>'<i class="'+(i<=s?'on':'')+'"></i>').join('')+'</div>';
- const nav=s===0?'':'<div class="ob-nav"><button type="button" class="btn ghost" data-a="ob-back">Back</button><button type="button" class="btn" data-a="'+(s===last?'ob-done':'ob-next')+'">'+(s===last?'Open my planner':'Continue')+'</button></div>';
+ const nav=s===0?'':'<div class="ob-nav"><button type="button" class="btn ghost" data-a="ob-back">Back</button>'+(s===last?'<button type="button" class="btn ghost" data-a="ob-tour">Take the 2-minute tour</button>':'')+'<button type="button" class="btn" data-a="'+(s===last?'ob-done':'ob-next')+'">'+(s===last?'Open my planner':'Continue')+'</button></div>';
  $('#onb .ob').innerHTML=dots+'<div class="ob-step">'+h+nav+'</div>';
  if(THP!==O.theme){THP=O.theme;syncTheme()}
  const f=$('#onb input[name]');if(f&&matchMedia('(min-width:760px)').matches)f.focus()}
@@ -1816,11 +1865,40 @@ function obFinish(){obRead();const O=ONB,k=todayK(),W=tm(O.wake)??390,B=adj(tm(O
  const E={label:'Exam season',blocks:mk()};if(O.gym==='morning')E.gym={after:15,mins:Math.min(gm,45)};
  O.deen=!!O.deen;const pr={};if(O.deen)PRAY.forEach(([p])=>{if(isT(O.pr[p]))pr[p]=normT(O.pr[p])});
  const nm=str(O.name,40),kd={study:'a student',work:'working',both:'studying and working'}[O.kind]||'';
- const st={name:nm,kind:O.kind,theme:O.theme,deen:!!O.deen,waterGoal:8,prayers:pr,fajrAuto:!!(O.deen&&O.lat!==''),examStart:'',mainExamEnd:'',lastExam:'',ladder:[],bedFinal:normT(O.bed),wakeFinal:normT(O.wake),skillsStart:k,quranGoal:2,quranGoalExam:2,
+ const st={name:nm,kind:O.kind,gender:['male','female'].includes(O.gender)?O.gender:'',theme:O.theme,deen:!!O.deen,waterGoal:8,prayers:pr,fajrAuto:!!(O.deen&&O.lat!==''),examStart:'',mainExamEnd:'',lastExam:'',ladder:[],bedFinal:normT(O.bed),wakeFinal:normT(O.wake),skillsStart:k,quranGoal:2,quranGoalExam:2,
   about:(nm?nm+' is ':'The user is ')+kd+'. Wants to wake at '+fTs(O.wake)+' and be asleep by '+fTs(O.bed)+(O.gym!=='none'?', and train in the '+O.gym+' for '+gm+' minutes':'')+'. Prefers small, realistic steps.'};
  if(O.lat!==''){st.lat=+O.lat;st.lng=+O.lng}if(O.gym!=='none')st.split=splitFromPre(O.split);
  const r=[setDoc('planner','routine',{exam:E,after:R}),setDoc('planner','settings',st)];
  THP='';$('#onb').hidden=true;applyTheme(O.theme);burst(innerWidth/2,innerHeight/3,70);toast('Your planner is ready.',r);scheduleRender();setTimeout(enterAnim,60)}
+/* ---------- guided tour ---------- */
+const TOUR=[
+{v:'today',sel:'#nav a[data-v="today"]',t:'Today',d:'Your whole day, planned for you. Drag the handle on a block to move it, or tap its name to type an exact time. Everything after it shifts to make room.'},
+{v:'today',sel:'#cmp',t:'Tell me your day',d:'Type or say everything that happened in one line, like "drank 3 glasses, zuhr done, read 20 pages". It gets sorted into the right place by itself.'},
+{v:'week',sel:'#nav a[data-v="week"]',t:'Calendar',d:'Events, papers and deadlines, by week or by month, in Week or Month view.'},
+{v:'skills',sel:'#nav a[data-v="skills"]',t:'Skills',d:'A short life-skill drill every day, picked for you. Mark it done and a fresh one is ready tomorrow.'},
+{v:'deadlines',sel:'#nav a[data-v="deadlines"]',t:'Deadlines',d:'Every application, scholarship or job and its status, grouped by what is open, waiting or closed.'},
+{v:'today',sel:'#nav .more',t:'More',d:'Goals, Notes and Medals live here: targets you are working toward, quick lists, and every badge you have earned.'},
+{v:'today',sel:'[data-a="coach"][data-i="chat"]',t:'Your coach',d:'A short word of advice any time, from five coaches: deen, sleep, fitness, study and career.'},
+{v:'today',sel:'#mode-tg',t:'Light or dark',d:'Switch the whole look between light and dark any time.'},
+{v:'today',sel:'[data-a="settings"]',t:'Settings',d:'Your name, prayer times, sleep goal, colours and backup, all in one place.'}
+];
+let TOUR_I=-1;
+function tourStart(){$('#more').hidden=true;TOUR_I=0;$('#tour').classList.add('show');tourGo()}
+function tourEnd(){$('#tour').classList.remove('show');TOUR_I=-1}
+function tourNext(step){TOUR_I+=step;if(TOUR_I<0)TOUR_I=0;if(TOUR_I>=TOUR.length){tourEnd();return}tourGo()}
+function tourGo(){const s=TOUR[TOUR_I];if(location.hash.slice(1)!==s.v)location.hash='#'+s.v;
+ requestAnimationFrame(()=>requestAnimationFrame(tourPos))}
+function tourPos(){if(TOUR_I<0)return;const s=TOUR[TOUR_I],el=document.querySelector(s.sel);
+ if(!el){tourNext(1);return}
+ el.scrollIntoView({block:'center'});
+ const card=$('#tour-card');card.style.opacity='0';
+ card.innerHTML='<h3>'+esc(s.t)+'</h3><p>'+esc(s.d)+'</p><div class="tn"><span class="dim sm">'+(TOUR_I+1)+' of '+TOUR.length+'</span><div class="row">'+(TOUR_I>0?'<button type="button" class="btn ghost" data-a="tour-back">Back</button>':'')+'<button type="button" class="btn ghost" data-a="tour-skip">Skip</button><button type="button" class="btn" data-a="tour-next">'+(TOUR_I===TOUR.length-1?'Done':'Next')+'</button></div></div>';
+ setTimeout(()=>{const r=el.getBoundingClientRect(),pad=6,sp=$('#tour-sp');
+  sp.style.left=(r.left-pad)+'px';sp.style.top=(r.top-pad)+'px';sp.style.width=(r.width+pad*2)+'px';sp.style.height=(r.height+pad*2)+'px';
+  const cw=card.offsetWidth,ch=card.offsetHeight;
+  let top=r.bottom+pad+12;if(top+ch>innerHeight-10)top=Math.max(10,r.top-pad-12-ch);
+  const left=clamp(r.left,10,innerWidth-cw-10);
+  card.style.top=top+'px';card.style.left=left+'px';card.style.opacity='1'},30)}
 Object.assign(A,{
  theme:b=>{THP=b.dataset.t;$$('.swb').forEach(x=>x.classList.toggle('on',x.dataset.t===THP));const h=$('#dlgf [name=theme]');if(h)h.value=THP;if(!$('#onb').hidden)ONB.theme=THP;applyTheme(THP)},
  'geo-set':()=>getGeo((la,ln)=>{const f=n=>$('#dlgf [name='+n+']');if(!f('lat'))return;f('lat').value=la;f('lng').value=ln;const l=$('#geo-l');if(l)l.textContent='Location saved \u2014 prayer times below now update live by date, and refine online when you have signal.'}),
@@ -1829,6 +1907,8 @@ Object.assign(A,{
  'ob-back':()=>{obRead();ONB.st=Math.max(0,ONB.st-1);rOnb()},
  'ob-opt':b=>{obRead();let v=b.dataset.v;if(v==='true')v=true;else if(v==='false')v=false;ONB[b.dataset.f]=v;rOnb()},
  'ob-done':()=>obFinish(),
+ 'ob-tour':()=>{obFinish();setTimeout(tourStart,250)},
+ 'tour-start':()=>tourStart(),'tour-next':()=>tourNext(1),'tour-back':()=>tourNext(-1),'tour-skip':()=>tourEnd(),
  'ob-sync':()=>{$('#onb').hidden=true;openSettings()},
  onb:()=>showOnb(false)
 });
