@@ -19,8 +19,23 @@ service cloud.firestore {
     }
 
     // Ordinary data: days, tasks, settings, goals, etc. Owner-only.
+    //
+    // read/list and write are split on purpose. The app subscribes to each
+    // collection as a whole (onSnapshot on the collection), which is a
+    // `list` query, not a `get` -- and Firestore can only grant `list` when
+    // it can prove the rule holds for every document a query could return.
+    // The old combined rule made that condition depend on docId (false for
+    // meta/trial and meta/license), so Firestore couldn't prove it held for
+    // every doc in `meta` and denied the whole collection's list query --
+    // not just those two documents. The docId-dependent exclusion only ever
+    // needs to stop WRITES to those two documents; it was never meant to
+    // block reading/listing them (they already have their own explicit
+    // `allow read` below). Keeping read/list unconditional here removes the
+    // undecidable case entirely, while write keeps the exact same
+    // protection as before.
     match /users/{uid}/{collection}/{docId} {
-      allow read, write: if signedIn(uid)
+      allow read: if signedIn(uid);
+      allow write: if signedIn(uid)
         && !(collection == 'meta' && (docId == 'trial' || docId == 'license'));
     }
 

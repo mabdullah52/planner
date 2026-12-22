@@ -1027,15 +1027,30 @@ async function connect(){
   }
  }catch(e){}}
  DB=db;MODE='db';
- COLS.forEach(c=>{
+ const colRetries={};
+ const subscribeCol=c=>{
   try{db.collection(c).onSnapshot(snap=>{
    const m={};snap.docs.forEach(d=>{if(d.exists)m[d.id]=Object.assign({},d.data(),{id:d.id})});
-   S[c]=m;ready[c]=true;if(!snap.metadata.fromCache)conf[c]=true;
+   S[c]=m;ready[c]=true;colRetries[c]=0;if(!snap.metadata.fromCache)conf[c]=true;
    if(!firstDone&&COLS.every(x=>ready[x]))firstDone=true;
    if(allConf()){clearTimeout(loadT);if(!Object.values(Q).some(q=>q.busy))setSync('ok');checkMedals(false)}
    scheduleRender();
-  },err=>{ready[c]=true;conf[c]=true;setSync('err');if(COLS.every(x=>ready[x]))firstDone=true;scheduleRender()})}catch(e){ready[c]=true;conf[c]=true}
- });
+  },err=>{
+   // A listener error here is usually transient (e.g. a security-rules
+   // update hasn't reached every backend replica yet) rather than a real,
+   // lasting denial -- and once a Firestore listener errors out it never
+   // comes back on its own. Retry with backoff a few times before treating
+   // it as a genuine failure, so a brief hiccup on one collection doesn't
+   // leave the sync badge stuck on "Still connecting" forever even though
+   // every collection is really fine moments later.
+   ready[c]=true;
+   const tries=(colRetries[c]||0)+1;colRetries[c]=tries;
+   if(!firstDone&&COLS.every(x=>ready[x]))firstDone=true;
+   if(tries<=5){setTimeout(()=>subscribeCol(c),Math.min(1000*2**(tries-1),8000))}
+   else{conf[c]=true;setSync('err');scheduleRender()}
+  })}catch(e){ready[c]=true;conf[c]=true}
+ };
+ COLS.forEach(subscribeCol);
 }
 const Q={};
 function put(c,id,data){
