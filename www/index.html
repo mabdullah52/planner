@@ -981,7 +981,17 @@ function fsAdapter(uid){
   const col=collection(db,'users',uid,name);
   return {
    doc(id){const ref=doc(col,id);return {set:data=>fsSet(ref,data),delete:()=>deleteDoc(ref)}},
-   onSnapshot(cb,errCb){return onSnapshot(col,snap=>{
+   onSnapshot(cb,errCb){
+    // includeMetadataChanges matters here: without it, a listener's first
+    // snapshot can come straight from local cache (fromCache:true), and if
+    // nothing about the data itself changes once the server round-trip
+    // finishes, the SDK never fires the callback again to say so -- the
+    // cache-to-server transition is a metadata-only change, which the
+    // default (metadata changes suppressed) never delivers. conf[c] (and so
+    // the "Synced" badge) would then depend on an event that may simply
+    // never come, however reachable Firestore actually is. Asking for
+    // metadata changes makes that transition its own callback.
+    return onSnapshot(col,{includeMetadataChanges:true},snap=>{
     cb({docs:snap.docs.map(d=>({id:d.id,exists:true,data:()=>d.data()})),metadata:{fromCache:snap.metadata.fromCache}})
    },errCb)}
   };
