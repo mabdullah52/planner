@@ -1621,6 +1621,12 @@ function chessHtml(){
  if(!d)return '<div class="card" id="games-chess" style="margin-top:16px"><p class="mute sm">Connecting to the game\u2026</p></div>';
  const mySide=d.creatorUid===FBUID?'w':'b',board=CHESS.chess.board(),waiting=d.status==='waiting';
  const myTurn=d.status==='active'&&d.turnUid===FBUID;
+ // When a piece is selected, show every square it can legally move to --
+ // a filled dot on an empty square, a ring around a square it can capture
+ // on -- so someone who doesn't know chess well can see where they're
+ // allowed to move instead of guessing and getting silently rejected.
+ let moveTo={};
+ if(CHESS.selected){try{CHESS.chess.moves({square:CHESS.selected,verbose:true}).forEach(m=>{moveTo[m.to]=m.flags&&m.flags.indexOf('c')>=0||m.flags&&m.flags.indexOf('e')>=0})}catch(e){}}
  let rows='';
  for(let r=0;r<8;r++){
   let cells='';
@@ -1628,7 +1634,11 @@ function chessHtml(){
    const rr=mySide==='b'?7-r:r,ff=mySide==='b'?7-f:f;
    const sq=board[rr][ff],file='abcdefgh'[ff],rank=8-rr,name=file+rank,dark=(rr+ff)%2===1,sel=CHESS.selected===name;
    const ch=sq?PIECE_CH[sq.color==='w'?sq.type.toUpperCase():sq.type]:'';
-   cells+='<button type="button" data-a="chess-sq" data-sq="'+name+'" style="aspect-ratio:1;display:flex;align-items:center;justify-content:center;font-size:26px;line-height:1;border:none;cursor:pointer;padding:0;background:'+(sel?'var(--a1)':dark?'var(--w08)':'transparent')+'">'+ch+'</button>';
+   const canMoveHere=name in moveTo;
+   const marker=canMoveHere?(moveTo[name]
+    ?'<div style="position:absolute;inset:3px;border:3px solid var(--a1);border-radius:50%;box-sizing:border-box"></div>'
+    :'<div style="position:absolute;width:28%;height:28%;border-radius:50%;background:var(--a1);opacity:.55"></div>'):'';
+   cells+='<button type="button" data-a="chess-sq" data-sq="'+name+'" style="position:relative;aspect-ratio:1;display:flex;align-items:center;justify-content:center;font-size:26px;line-height:1;border:none;cursor:pointer;padding:0;background:'+(sel?'var(--a1)':dark?'var(--w08)':'transparent')+'">'+ch+marker+'</button>';
   }
   rows+='<div style="display:grid;grid-template-columns:repeat(8,1fr)">'+cells+'</div>';
  }
