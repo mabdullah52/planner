@@ -1780,12 +1780,390 @@ function chatHtml(){
   +'<form class="inl" data-f="chat" style="margin-top:10px" data-keep><input class="f" name="t" aria-label="Message '+esc(name)+'" placeholder="Write a message" autocomplete="off"><button class="btn" aria-label="Send">'+ic('send')+'</button></form>'
   +'</div>';
 }
+/* ---------- Ludo (realtime, two players, a shared room code) ----------
+   The track is a 52-cell loop around a 14x14 grid; each player enters 26
+   cells apart (opposite points on the loop) and peels off into their own
+   6-cell home run near where they started. Same gameRooms collection as
+   Chess, told apart by the room's `game` field. */
+const LUDO_PATH=(()=>{
+ const p=[];
+ for(let c=0;c<14;c++)p.push([0,c]);
+ for(let r=1;r<14;r++)p.push([r,13]);
+ for(let c=12;c>=0;c--)p.push([13,c]);
+ for(let r=12;r>=1;r--)p.push([r,0]);
+ return p;
+})();
+function ludoHomeCells(entry){
+ const [r0,c0]=LUDO_PATH[(entry+50)%52],r1=7,c1=7,cells=[];
+ for(let i=1;i<=6;i++){const t=i/6;cells.push([Math.round(r0+(r1-r0)*t),Math.round(c0+(c1-c0)*t)])}
+ return cells;
+}
+let LUDO=null;
+function ludoEntry(){
+ if(!dbSignedIn()){toast('Sign in to play online with a friend.');return}
+ openDlg('Ludo','<p class="mute sm">Start a new game and share the code with a friend, or join theirs.</p>'
+  +'<div style="margin-top:12px"><button type="button" class="btn" style="width:100%" data-a="ludo-create-go">Start a new game</button></div>'
+  +'<div class="row" style="gap:8px;margin-top:16px;align-items:flex-end"><label style="flex:1;margin:0">Join with a code<input name="jcode" id="ludo-jcode" autocomplete="off" placeholder="e.g. A7K3QZ" style="text-transform:uppercase"></label><button type="button" class="btn ghost" data-a="ludo-join-go">Join</button></div>'
+  ,null,'',true);
+}
+async function ludoCreate(){
+ if(!dbSignedIn()){toast('Sign in to play online with a friend.');return}
+ const col=fbRoomsCol();if(!col){toast('Still connecting \u2014 try again in a moment.');return}
+ const fb=window.__fb;
+ for(let tries=0;tries<5;tries++){
+  const code=roomCode(),ref=fb.doc(col,code);
+  let snap;try{snap=await fb.getDoc(ref)}catch(e){toast('Could not reach the game server.');return}
+  if(snap.exists())continue;
+  const data={game:'ludo',creatorUid:FBUID,opponentUid:null,status:'waiting',winner:null,
+   turnUid:FBUID,dice:null,tokens:{},createdAt:Date.now(),updatedAt:Date.now()};
+  data.tokens[FBUID]=[-1,-1,-1,-1];
+  try{await fb.setDoc(ref,data)}catch(e){toast('Could not create a room \u2014 try again.');return}
+  ludoOpen(code);return;
+ }
+ toast('Could not create a room \u2014 try again.');
+}
+async function ludoJoin(code){
+ code=(code||'').trim().toUpperCase();
+ if(!dbSignedIn()){toast('Sign in to play online with a friend.');return}
+ if(!code){toast('Enter the code your friend shared.');return}
+ const col=fbRoomsCol();if(!col){toast('Still connecting \u2014 try again in a moment.');return}
+ const fb=window.__fb,ref=fb.doc(col,code);
+ let snap;try{snap=await fb.getDoc(ref)}catch(e){toast('Could not reach the game server.');return}
+ if(!snap.exists()){toast('No room with that code \u2014 check it and try again.');return}
+ const d=snap.data();
+ if(d.game!=='ludo'){toast('That code is for a different game.');return}
+ if(d.creatorUid!==FBUID&&d.opponentUid&&d.opponentUid!==FBUID){toast('That room already has two players.');return}
+ if(d.creatorUid!==FBUID&&!d.opponentUid){
+  const tokens=Object.assign({},d.tokens);tokens[FBUID]=[-1,-1,-1,-1];
+  try{await fb.updateDoc(ref,{opponentUid:FBUID,status:'active',tokens,updatedAt:Date.now()})}catch(e){toast('Could not join that room.');return}
+ }
+ ludoOpen(code);
+}
+function ludoOpen(code){
+ ludoClose();
+ const fb=window.__fb,col=fbRoomsCol();if(!col)return;
+ const ref=fb.doc(col,code);
+ LUDO={roomId:code,room:null,unsub:null};
+ LUDO.unsub=watchDoc(ref,d=>{
+  if(!LUDO||LUDO.roomId!==code)return;
+  if(!d){toast('That game room was closed.');ludoClose();scheduleRender();return}
+  LUDO.room=d;scheduleRender();
+ });
+ gameTimerStart();location.hash='#games';scheduleRender();
+ setTimeout(()=>{const el=$('#games-ludo');if(el)el.scrollIntoView({behavior:'smooth',block:'start'})},30);
+}
+function ludoClose(){if(LUDO&&LUDO.unsub)try{LUDO.unsub()}catch(e){}LUDO=null}
+function ludoEntryIdx(d,uid){return uid===d.creatorUid?0:26}
+function ludoLegalMoves(d,uid,dice){
+ const toks=((d.tokens||{})[uid])||[-1,-1,-1,-1],out=[];
+ toks.forEach((p,i)=>{
+  if(p===56)return;
+  if(p===-1){if(dice===6)out.push(i);return}
+  if(p+dice<=56)out.push(i);
+ });
+ return out;
+}
+async function ludoRoll(){
+ if(!LUDO||!LUDO.room)return;
+ const d=LUDO.room;if(d.status!=='active'||d.turnUid!==FBUID||d.dice)return;
+ const fb=window.__fb,ref=fb.doc(fbRoomsCol(),LUDO.roomId),dice=1+Math.floor(Math.random()*6);
+ const moves=ludoLegalMoves(d,FBUID,dice),oppUid=d.creatorUid===FBUID?d.opponentUid:d.creatorUid;
+ try{await fb.updateDoc(ref,{dice,updatedAt:Date.now()})}catch(e){return}
+ if(!moves.length){
+  // nothing playable with this roll -- show it briefly, then hand the turn over
+  setTimeout(async()=>{
+   try{await fb.updateDoc(ref,{dice:null,turnUid:oppUid,updatedAt:Date.now()})}catch(e){}
+  },900);
+ }
+}
+async function ludoMove(tokenIdx){
+ if(!LUDO||!LUDO.room)return;
+ const d=LUDO.room;if(d.status!=='active'||d.turnUid!==FBUID||!d.dice)return;
+ const moves=ludoLegalMoves(d,FBUID,d.dice);if(!moves.includes(tokenIdx))return;
+ const fb=window.__fb,ref=fb.doc(fbRoomsCol(),LUDO.roomId);
+ const tokens=clone(d.tokens||{});
+ const mine=(tokens[FBUID]||[-1,-1,-1,-1]).slice();
+ const was=mine[tokenIdx],now=was===-1?0:was+d.dice;
+ mine[tokenIdx]=now;tokens[FBUID]=mine;
+ let captured=false;
+ const oppUid=d.creatorUid===FBUID?d.opponentUid:d.creatorUid;
+ if(oppUid&&now<=50){
+  const myGlobal=(ludoEntryIdx(d,FBUID)+now)%52;
+  const safe=myGlobal===0||myGlobal===26;
+  if(!safe){
+   const before=tokens[oppUid]||[-1,-1,-1,-1],theirEntry=ludoEntryIdx(d,oppUid);
+   const after=before.map(p=>p>=0&&p<=50&&(theirEntry+p)%52===myGlobal?-1:p);
+   if(JSON.stringify(after)!==JSON.stringify(before)){tokens[oppUid]=after;captured=true}
+  }
+ }
+ const won=mine.every(p=>p===56);
+ const bonus=d.dice===6||captured||won;
+ const patch={tokens,dice:null,updatedAt:Date.now()};
+ if(won){patch.status='done';patch.winner=FBUID}
+ else if(!bonus)patch.turnUid=oppUid;
+ try{await fb.updateDoc(ref,patch)}catch(e){toast('Could not save that move.')}
+}
+async function ludoResign(){
+ if(!LUDO||!LUDO.room)return;
+ const d=LUDO.room,oppUid=d.creatorUid===FBUID?d.opponentUid:d.creatorUid;
+ if(!oppUid)return;
+ const fb=window.__fb,ref=fb.doc(fbRoomsCol(),LUDO.roomId);
+ try{await fb.updateDoc(ref,{status:'done',winner:oppUid,updatedAt:Date.now()})}catch(e){}
+}
+function ludoHtml(){
+ if(!LUDO)return '';
+ const d=LUDO.room;
+ if(!d)return '<div class="card" id="games-ludo" style="margin-top:16px"><p class="mute sm">Connecting to the game\u2026</p></div>';
+ const waiting=d.status==='waiting',oppUid=d.creatorUid===FBUID?d.opponentUid:d.creatorUid;
+ const myColor=d.creatorUid===FBUID?'var(--a1)':'var(--a2)',theirColor=d.creatorUid===FBUID?'var(--a2)':'var(--a1)';
+ const mine=(d.tokens||{})[FBUID]||[-1,-1,-1,-1],theirs=oppUid?((d.tokens||{})[oppUid]||[-1,-1,-1,-1]):[-1,-1,-1,-1];
+ const myEntry=ludoEntryIdx(d,FBUID),theirEntry=oppUid?ludoEntryIdx(d,oppUid):-1;
+ const myHome=ludoHomeCells(myEntry),theirHome=oppUid?ludoHomeCells(theirEntry):[];
+ const cellAt={};
+ const put=(r,c,html)=>{const k=r+','+c;cellAt[k]=(cellAt[k]||'')+html};
+ const dot=color=>'<div style="width:62%;height:62%;border-radius:50%;background:'+color+';border:2px solid rgba(0,0,0,.25)"></div>';
+ mine.forEach((p,i)=>{if(p<0||p>56)return;const [r,c]=p<=50?LUDO_PATH[(myEntry+p)%52]:myHome[p-51];put(r,c,'<button type="button" data-a="ludo-tok" data-i="'+i+'" style="all:unset;cursor:pointer;display:flex;align-items:center;justify-content:center;width:100%;height:100%">'+dot(myColor)+'</button>')});
+ theirs.forEach(p=>{if(p<0||p>56)return;const [r,c]=p<=50?LUDO_PATH[(theirEntry+p)%52]:theirHome[p-51];put(r,c,dot(theirColor))});
+ let grid='';
+ for(let r=0;r<14;r++)for(let c=0;c<14;c++){
+  const onLoop=r===0||r===13||c===0||c===13;
+  const inMyHome=myHome.some(([hr,hc])=>hr===r&&hc===c),inTheirHome=theirHome.some(([hr,hc])=>hr===r&&hc===c);
+  const bg=onLoop?'var(--w08)':inMyHome?myColor:inTheirHome?theirColor:'transparent';
+  grid+='<div style="position:relative;aspect-ratio:1;background:'+bg+';opacity:'+(inMyHome||inTheirHome?'.35':'1')+';border:1px solid rgba(255,255,255,.04)">'+(cellAt[r+','+c]||'')+'</div>';
+ }
+ const myTurn=d.status==='active'&&d.turnUid===FBUID;
+ const moves=myTurn&&d.dice?ludoLegalMoves(d,FBUID,d.dice):[];
+ const yard=myTurn&&d.dice?mine.map((p,i)=>p===-1?('<button type="button" data-a="ludo-tok" data-i="'+i+'" style="width:30px;height:30px;border-radius:50%;background:'+myColor+';border:2px solid rgba(0,0,0,.25);cursor:pointer"></button>'):'').join(''):'';
+ let status;
+ if(waiting)status='Share your code below \u2014 waiting for your friend to join.';
+ else if(d.status==='done')status=d.winner===FBUID?'You won this one.':'Your friend won this one.';
+ else if(!myTurn)status='Waiting for your friend.';
+ else if(!d.dice)status='Your roll.';
+ else if(moves.length)status='Move a token \u2014 you rolled a '+d.dice+'.';
+ else status='No move for a '+d.dice+' \u2014 passing the turn\u2026';
+ return '<div class="card" id="games-ludo" style="margin-top:16px">'
+  +'<div class="ch" style="margin:0"><b class="l">Ludo</b><button type="button" class="lnk" data-a="ludo-exit">Leave</button></div>'
+  +(waiting?'<div class="row" style="margin-top:8px;align-items:center;gap:8px"><code style="font-size:13px;background:var(--w08);padding:6px 10px;border-radius:8px">'+esc(LUDO.roomId)+'</code><button type="button" class="btn ghost" data-a="code-copy-room-ludo">Copy code</button></div>':'')
+  +'<p class="mute sm" style="margin-top:8px">'+esc(status)+'</p>'
+  +'<div style="display:grid;grid-template-columns:repeat(14,1fr);max-width:420px;margin:10px auto 0;border:1px solid var(--line);border-radius:8px;overflow:hidden">'+grid+'</div>'
+  +(yard?('<div class="row" style="justify-content:center;gap:8px;margin-top:10px">'+yard+'</div>'):'')
+  +(myTurn&&d.status==='active'?('<div style="margin-top:12px;display:flex;gap:10px;align-items:center;justify-content:center">'
+   +(d.dice?('<b style="font-size:22px">'+'\u2680\u2681\u2682\u2683\u2684\u2685'[d.dice-1]+'</b>'):'<button type="button" class="btn" data-a="ludo-roll">Roll the dice</button>')
+   +'</div>'):'')
+  +(d.status==='active'?'<div style="margin-top:12px;text-align:center"><button type="button" class="btn ghost sm" data-a="ludo-resign">Resign</button></div>':'')
+  +'</div>';
+}
+/* ---------- Carrom (realtime, two players, a shared room code) ----------
+   Each shot is simulated client-side (simple circle physics: friction,
+   wall bounces, elastic collisions, pocket checks) on the shooter's own
+   device, then only the settled result -- final piece positions, score,
+   whose turn is next -- is written once to Firestore. A friend watching
+   doesn't see the shot animate; they see the board update the moment it
+   settles, the same way a turn-based game works without a live feed of
+   every frame. */
+const CARROM_R=2.3,CARROM_SR=3.1,CARROM_POCKETS=[[8,8],[92,8],[8,92],[92,92]],CARROM_POCKET_R=5.2;
+function carromInitPieces(){
+ const out=[{id:'q',color:'q',x:50,y:50,alive:true}];
+ let n=0;
+ [[8,6],[16,12]].forEach(([radius,count])=>{
+  for(let i=0;i<count;i++){
+   const ang=(2*Math.PI*i/count)+(radius===16?Math.PI/12:0);
+   out.push({id:'p'+(n++),color:(i%2===0?'w':'b'),x:50+radius*Math.cos(ang),y:50+radius*Math.sin(ang),alive:true});
+  }
+ });
+ return out;
+}
+function carromSimulate(pieces,striker,vx,vy){
+ const bodies=pieces.filter(p=>p.alive).map(p=>({id:p.id,color:p.color,x:p.x,y:p.y,vx:0,vy:0,r:CARROM_R,alive:true}))
+  .concat([{id:'s',color:'s',x:striker.x,y:striker.y,vx,vy,r:CARROM_SR,alive:true}]);
+ const pocketed=[],friction=0.985,minV=0.02,maxSteps=4000;
+ for(let step=0;step<maxSteps;step++){
+  let moving=false;
+  bodies.forEach(b=>{
+   if(!b.alive)return;
+   b.x+=b.vx;b.y+=b.vy;b.vx*=friction;b.vy*=friction;
+   if(Math.abs(b.vx)>minV||Math.abs(b.vy)>minV)moving=true;
+   if(b.x-b.r<2){b.x=2+b.r;b.vx=Math.abs(b.vx)}
+   if(b.x+b.r>98){b.x=98-b.r;b.vx=-Math.abs(b.vx)}
+   if(b.y-b.r<2){b.y=2+b.r;b.vy=Math.abs(b.vy)}
+   if(b.y+b.r>98){b.y=98-b.r;b.vy=-Math.abs(b.vy)}
+   CARROM_POCKETS.forEach(([px,py])=>{if(b.alive&&Math.hypot(b.x-px,b.y-py)<CARROM_POCKET_R){b.alive=false;pocketed.push(b.id)}});
+  });
+  for(let i=0;i<bodies.length;i++)for(let j=i+1;j<bodies.length;j++){
+   const a=bodies[i],c=bodies[j];if(!a.alive||!c.alive)continue;
+   const dx=c.x-a.x,dy=c.y-a.y,dist=Math.hypot(dx,dy),minD=a.r+c.r;
+   if(dist>0&&dist<minD){
+    const nx=dx/dist,ny=dy/dist,overlap=(minD-dist)/2;
+    a.x-=nx*overlap;a.y-=ny*overlap;c.x+=nx*overlap;c.y+=ny*overlap;
+    const rel=(c.vx-a.vx)*nx+(c.vy-a.vy)*ny;
+    if(rel<0){a.vx+=rel*nx;a.vy+=rel*ny;c.vx-=rel*nx;c.vy-=rel*ny}
+   }
+  }
+  if(!moving&&step>5)break;
+ }
+ return {bodies,pocketed};
+}
+let CARROM=null;
+function carromEntry(){
+ if(!dbSignedIn()){toast('Sign in to play online with a friend.');return}
+ openDlg('Carrom','<p class="mute sm">Start a new game and share the code with a friend, or join theirs.</p>'
+  +'<div style="margin-top:12px"><button type="button" class="btn" style="width:100%" data-a="carrom-create-go">Start a new game</button></div>'
+  +'<div class="row" style="gap:8px;margin-top:16px;align-items:flex-end"><label style="flex:1;margin:0">Join with a code<input name="jcode" id="carrom-jcode" autocomplete="off" placeholder="e.g. A7K3QZ" style="text-transform:uppercase"></label><button type="button" class="btn ghost" data-a="carrom-join-go">Join</button></div>'
+  ,null,'',true);
+}
+async function carromCreate(){
+ if(!dbSignedIn()){toast('Sign in to play online with a friend.');return}
+ const col=fbRoomsCol();if(!col){toast('Still connecting \u2014 try again in a moment.');return}
+ const fb=window.__fb;
+ for(let tries=0;tries<5;tries++){
+  const code=roomCode(),ref=fb.doc(col,code);
+  let snap;try{snap=await fb.getDoc(ref)}catch(e){toast('Could not reach the game server.');return}
+  if(snap.exists())continue;
+  const data={game:'carrom',creatorUid:FBUID,opponentUid:null,status:'waiting',winner:null,
+   turnUid:FBUID,pieces:carromInitPieces(),scores:{},createdAt:Date.now(),updatedAt:Date.now()};
+  try{await fb.setDoc(ref,data)}catch(e){toast('Could not create a room \u2014 try again.');return}
+  carromOpen(code);return;
+ }
+ toast('Could not create a room \u2014 try again.');
+}
+async function carromJoin(code){
+ code=(code||'').trim().toUpperCase();
+ if(!dbSignedIn()){toast('Sign in to play online with a friend.');return}
+ if(!code){toast('Enter the code your friend shared.');return}
+ const col=fbRoomsCol();if(!col){toast('Still connecting \u2014 try again in a moment.');return}
+ const fb=window.__fb,ref=fb.doc(col,code);
+ let snap;try{snap=await fb.getDoc(ref)}catch(e){toast('Could not reach the game server.');return}
+ if(!snap.exists()){toast('No room with that code \u2014 check it and try again.');return}
+ const d=snap.data();
+ if(d.game!=='carrom'){toast('That code is for a different game.');return}
+ if(d.creatorUid!==FBUID&&d.opponentUid&&d.opponentUid!==FBUID){toast('That room already has two players.');return}
+ if(d.creatorUid!==FBUID&&!d.opponentUid){
+  try{await fb.updateDoc(ref,{opponentUid:FBUID,status:'active',updatedAt:Date.now()})}catch(e){toast('Could not join that room.');return}
+ }
+ carromOpen(code);
+}
+function carromOpen(code){
+ carromClose();
+ const fb=window.__fb,col=fbRoomsCol();if(!col)return;
+ const ref=fb.doc(col,code);
+ CARROM={roomId:code,room:null,unsub:null,strikerX:50};
+ CARROM.unsub=watchDoc(ref,d=>{
+  if(!CARROM||CARROM.roomId!==code)return;
+  if(!d){toast('That game room was closed.');carromClose();scheduleRender();return}
+  CARROM.room=d;scheduleRender();
+ });
+ gameTimerStart();location.hash='#games';scheduleRender();
+ setTimeout(()=>{const el=$('#games-carrom');if(el)el.scrollIntoView({behavior:'smooth',block:'start'})},30);
+}
+function carromClose(){if(CARROM&&CARROM.unsub)try{CARROM.unsub()}catch(e){}CARROM=null}
+async function carromResign(){
+ if(!CARROM||!CARROM.room)return;
+ const d=CARROM.room,oppUid=d.creatorUid===FBUID?d.opponentUid:d.creatorUid;
+ if(!oppUid)return;
+ const fb=window.__fb,ref=fb.doc(fbRoomsCol(),CARROM.roomId);
+ try{await fb.updateDoc(ref,{status:'done',winner:oppUid,updatedAt:Date.now()})}catch(e){}
+}
+async function carromShoot(angle,power){
+ if(!CARROM||!CARROM.room)return;
+ const d=CARROM.room;if(d.status!=='active'||d.turnUid!==FBUID)return;
+ const mySide=d.creatorUid===FBUID?92:8,strikerStart={x:CARROM.strikerX,y:mySide};
+ const vx=Math.cos(angle)*power,vy=Math.sin(angle)*power;
+ const {bodies,pocketed}=carromSimulate(d.pieces||[],strikerStart,vx,vy);
+ const strikerFoul=pocketed.includes('s');
+ const mine=d.creatorUid===FBUID?'w':'b';
+ let gained=0,queenGained=false;
+ pocketed.forEach(id=>{
+  if(id==='s')return;
+  if(id==='q'){queenGained=true;return}
+  const piece=(d.pieces||[]).find(p=>p.id===id);
+  if(piece&&piece.color===mine)gained++;
+ });
+ const pieces=(d.pieces||[]).map(p=>{const b=bodies.find(bb=>bb.id===p.id);return b?{id:p.id,color:p.color,x:b.x,y:b.y,alive:b.alive}:p});
+ const scores=clone(d.scores||{});
+ if(!strikerFoul)scores[FBUID]=(scores[FBUID]||0)+gained+(queenGained?3:0);
+ const myColorLeft=pieces.some(p=>p.color===mine&&p.alive);
+ const oppUid=d.creatorUid===FBUID?d.opponentUid:d.creatorUid;
+ const patch={pieces,scores,updatedAt:Date.now()};
+ if(!myColorLeft){patch.status='done';patch.winner=FBUID}
+ else if(strikerFoul||(!gained&&!queenGained))patch.turnUid=oppUid;
+ const fb=window.__fb,ref=fb.doc(fbRoomsCol(),CARROM.roomId);
+ try{await fb.updateDoc(ref,patch)}catch(e){toast('Could not save that shot.')}
+}
+function carromDraw(ctx,pieces,strikerXY){
+ const W=ctx.canvas.width,H=ctx.canvas.height,S=v=>v/100*W;
+ ctx.clearRect(0,0,W,H);
+ ctx.fillStyle='#caa472';ctx.fillRect(0,0,W,H);
+ ctx.strokeStyle='rgba(0,0,0,.4)';ctx.lineWidth=2;ctx.strokeRect(1,1,W-2,H-2);
+ ctx.fillStyle='#2a2016';
+ CARROM_POCKETS.forEach(([px,py])=>{ctx.beginPath();ctx.arc(S(px),S(py),S(CARROM_POCKET_R)*.5,0,7);ctx.fill()});
+ pieces.filter(p=>p.alive).forEach(p=>{
+  ctx.beginPath();ctx.arc(S(p.x),S(p.y),S(CARROM_R),0,7);
+  ctx.fillStyle=p.color==='w'?'#f4ead7':p.color==='b'?'#2b2420':'#d23b3b';
+  ctx.fill();ctx.strokeStyle='rgba(0,0,0,.5)';ctx.lineWidth=1;ctx.stroke();
+ });
+ if(strikerXY){
+  ctx.beginPath();ctx.arc(S(strikerXY.x),S(strikerXY.y),S(CARROM_SR),0,7);
+  ctx.fillStyle='#3a6ea5';ctx.fill();ctx.strokeStyle='rgba(0,0,0,.5)';ctx.stroke();
+ }
+}
+function carromMount(){
+ if(!CARROM||!CARROM.room)return;
+ const cv=$('#carrom-cv');if(!cv)return;
+ const d=CARROM.room,baseY=d.creatorUid===FBUID?92:8;
+ const myTurn=d.status==='active'&&d.turnUid===FBUID;
+ const draw=()=>carromDraw(cv.getContext('2d'),d.pieces||[],myTurn?{x:CARROM.strikerX,y:baseY}:null);
+ draw();
+ if(!myTurn){cv.onpointerdown=cv.onpointermove=cv.onpointerup=null;return}
+ let dragging=false;
+ cv.onpointerdown=e=>{
+  const r=cv.getBoundingClientRect(),x=(e.clientX-r.left)/r.width*100,y=(e.clientY-r.top)/r.height*100;
+  if(Math.abs(y-baseY)<10){CARROM.strikerX=Math.max(12,Math.min(88,x));draw();return}
+  dragging=true;
+ };
+ cv.onpointermove=e=>{
+  if(!dragging)return;
+  const r=cv.getBoundingClientRect(),x=(e.clientX-r.left)/r.width*100,y=(e.clientY-r.top)/r.height*100;
+  draw();
+  const ctx=cv.getContext('2d'),S=v=>v/100*cv.width;
+  ctx.beginPath();ctx.moveTo(S(CARROM.strikerX),S(baseY));ctx.lineTo(S(x),S(y));
+  ctx.strokeStyle='rgba(255,255,255,.7)';ctx.lineWidth=2;ctx.stroke();
+ };
+ cv.onpointerup=e=>{
+  if(!dragging)return;dragging=false;
+  const r=cv.getBoundingClientRect(),x=(e.clientX-r.left)/r.width*100,y=(e.clientY-r.top)/r.height*100;
+  const dx=CARROM.strikerX-x,dy=baseY-y,dist=Math.hypot(dx,dy);
+  if(dist<3){draw();return}
+  const angle=Math.atan2(dy,dx),power=Math.min(dist,40)/40*4.2;
+  cv.onpointerdown=cv.onpointermove=cv.onpointerup=null;
+  carromShoot(angle,power);
+ };
+}
+function carromHtml(){
+ if(!CARROM)return '';
+ const d=CARROM.room;
+ if(!d)return '<div class="card" id="games-carrom" style="margin-top:16px"><p class="mute sm">Connecting to the game\u2026</p></div>';
+ const waiting=d.status==='waiting',oppUid=d.creatorUid===FBUID?d.opponentUid:d.creatorUid;
+ const myTurn=d.status==='active'&&d.turnUid===FBUID,mine=d.creatorUid===FBUID?'w':'b',scores=d.scores||{};
+ let status;
+ if(waiting)status='Share your code below \u2014 waiting for your friend to join.';
+ else if(d.status==='done')status=d.winner===FBUID?'You won this one.':'Your friend won this one.';
+ else if(myTurn)status='Your shot \u2014 drag back from the striker to aim, then release.';
+ else status='Waiting for your friend\u2019s shot.';
+ return '<div class="card" id="games-carrom" style="margin-top:16px">'
+  +'<div class="ch" style="margin:0"><b class="l">Carrom</b><button type="button" class="lnk" data-a="carrom-exit">Leave</button></div>'
+  +(waiting?'<div class="row" style="margin-top:8px;align-items:center;gap:8px"><code style="font-size:13px;background:var(--w08);padding:6px 10px;border-radius:8px">'+esc(CARROM.roomId)+'</code><button type="button" class="btn ghost" data-a="code-copy-room-carrom">Copy code</button></div>':'')
+  +'<p class="mute sm" style="margin-top:8px">'+esc(status)+'</p>'
+  +'<div class="row" style="justify-content:center;gap:18px;margin:6px 0"><span class="sm">You ('+(mine==='w'?'light':'dark')+'): <b>'+(scores[FBUID]||0)+'</b></span>'+(oppUid?('<span class="sm">Friend: <b>'+(scores[oppUid]||0)+'</b></span>'):'')+'</div>'
+  +'<canvas id="carrom-cv" width="360" height="360" style="width:100%;max-width:360px;display:block;margin:0 auto;border-radius:8px;touch-action:none"></canvas>'
+  +(d.status==='active'?'<div style="margin-top:12px;text-align:center"><button type="button" class="btn ghost sm" data-a="carrom-resign">Resign</button></div>':'')
+  +'</div>';
+}
 function gameTile(g,icon,title,desc,ready){
  return '<button type="button" class="card" style="background:none;border:1px solid var(--line);color:inherit;text-align:left;cursor:pointer;width:100%;font:inherit" data-a="'+(ready?'game-open':'game-soon')+'" data-g="'+g+'"><div class="hero-ic" style="margin-bottom:8px">'+ic(icon)+'</div><h2 style="margin:0;font-size:17px">'+esc(title)+'</h2><p class="mute sm" style="margin-top:4px">'+esc(desc)+'</p>'+(ready?'':'<span class="dim sm" style="display:inline-block;margin-top:8px">Coming soon</span>')+'</button>';
 }
 function rGames(){
  const signedIn=dbSignedIn(),friends=strip(S.meta.friends||{}),names=Object.keys(friends),rem=GREM();
- if(signedIn)ensureFriendSubs();
+ if(signedIn){ensureFriendSubs();if(firstDone&&allConf())syncPublicProfile()}
  let html='<div class="vh"><div><p class="mute">Quiz yourself, or play a classic with a friend</p><h1>'+ic('dice')+' Games</h1></div></div>';
  html+='<div class="card"><div class="ch" style="margin:0"><b class="l">Break reminder</b><button type="button" class="lnk" data-a="game-rem">Change</button></div><p class="mute sm" style="margin-top:6px">'+(rem?('We\u2019ll check in after '+rem+' minutes of play \u2014 you choose whether to stop.'):'Off for now \u2014 we won\u2019t interrupt you.')+'</p></div>';
  if(!signedIn){
@@ -1803,10 +2181,11 @@ function rGames(){
  html+='<div style="display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));margin-top:16px">'
   +gameTile('quiz','star','Islamic Quiz','A quick quiz on the Quran, prophets and the pillars.',true)
   +gameTile('chess','knight','Chess','Play a friend online with a room code.',true)
-  +gameTile('ludo','dice','Ludo','Play a friend online. Coming next.',false)
-  +gameTile('carrom','target','Carrom','Play a friend online. Coming next.',false)
+  +gameTile('ludo','dice','Ludo','Play a friend online with a room code.',true)
+  +gameTile('carrom','target','Carrom','Play a friend online with a room code.',true)
   +'</div>';
- $('#v-games').innerHTML=html+quizHtml()+chessHtml()+chatHtml();
+ $('#v-games').innerHTML=html+quizHtml()+chessHtml()+ludoHtml()+carromHtml()+chatHtml();
+ carromMount();
 }
 
 /* ---------- undo, receipts, toast ---------- */
@@ -2188,7 +2567,7 @@ const A={
  'day-open':b=>dayDlg(b.dataset.k),'dlg-x':()=>DLG.close(),'copy-data':()=>copyData(),'dl-data':()=>dlData(),restore:()=>restoreDlg(),
  'medal-ok':()=>{$('#cere').hidden=true},
  install:()=>{if(!DESK||!DESK.install)return;Promise.resolve(DESK.install.request()).then(()=>initDesk()).catch(()=>toast('Install did not finish. Try again from the Claude desktop app.'))},
- 'game-open':b=>{if(b.dataset.g==='quiz')startQuiz();if(b.dataset.g==='chess')chessEntry()},
+ 'game-open':b=>{if(b.dataset.g==='quiz')startQuiz();if(b.dataset.g==='chess')chessEntry();if(b.dataset.g==='ludo')ludoEntry();if(b.dataset.g==='carrom')carromEntry()},
  'chess-create-go':()=>{DLG.close();chessCreate()},
  'chess-join-go':()=>{const el=$('#chess-jcode'),code=el?el.value:'';DLG.close();chessJoin(code)},
  'chess-sq':b=>{if(!CHESS||!CHESS.room)return;const d=CHESS.room;if(d.status!=='active'||d.turnUid!==FBUID)return;
@@ -2197,6 +2576,18 @@ const A={
   if(CHESS.selected===sq){CHESS.selected=null;scheduleRender();return}
   const from=CHESS.selected;CHESS.selected=null;chessMove(from,sq)},
  'code-copy-room':()=>{if(!CHESS)return;(navigator.clipboard&&navigator.clipboard.writeText?navigator.clipboard.writeText(CHESS.roomId):Promise.reject()).then(()=>toast('Code copied.')).catch(()=>toast('Could not copy \u2014 select and copy it by hand.'))},
+ 'ludo-create-go':()=>{DLG.close();ludoCreate()},
+ 'ludo-join-go':()=>{const el=$('#ludo-jcode'),code=el?el.value:'';DLG.close();ludoJoin(code)},
+ 'ludo-roll':()=>ludoRoll(),
+ 'ludo-tok':b=>ludoMove(+b.dataset.i),
+ 'ludo-resign':()=>ludoResign(),
+ 'ludo-exit':()=>{ludoClose();scheduleRender()},
+ 'code-copy-room-ludo':()=>{if(!LUDO)return;(navigator.clipboard&&navigator.clipboard.writeText?navigator.clipboard.writeText(LUDO.roomId):Promise.reject()).then(()=>toast('Code copied.')).catch(()=>toast('Could not copy \u2014 select and copy it by hand.'))},
+ 'carrom-create-go':()=>{DLG.close();carromCreate()},
+ 'carrom-join-go':()=>{const el=$('#carrom-jcode'),code=el?el.value:'';DLG.close();carromJoin(code)},
+ 'carrom-resign':()=>carromResign(),
+ 'carrom-exit':()=>{carromClose();scheduleRender()},
+ 'code-copy-room-carrom':()=>{if(!CARROM)return;(navigator.clipboard&&navigator.clipboard.writeText?navigator.clipboard.writeText(CARROM.roomId):Promise.reject()).then(()=>toast('Code copied.')).catch(()=>toast('Could not copy \u2014 select and copy it by hand.'))},
  'chess-exit':()=>{chessClose();scheduleRender()},
  'chess-resign':()=>{chessResign()},
  'game-soon':()=>toast('Building this one next \u2014 check back soon.'),
