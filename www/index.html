@@ -2460,6 +2460,10 @@ function carromMount(){
    CARROM.strikerT=Math.max(0,Math.min(1,t));draw();return;
   }
   dragging=true;
+  // Capture the pointer so the drag still ends on this canvas even if the
+  // finger/cursor is pulled back past the board's edge -- very natural
+  // when aiming a shot, especially on a small touch screen.
+  try{cv.setPointerCapture(e.pointerId)}catch(err){}
  };
  cv.onpointermove=e=>{
   if(!dragging)return;
@@ -2470,12 +2474,14 @@ function carromMount(){
  };
  cv.onpointerup=e=>{
   if(!dragging)return;dragging=false;
+  try{cv.releasePointerCapture(e.pointerId)}catch(err){}
   const p=toUnit(e),sp=strikerPt(),dx=sp.x-p.x,dy=sp.y-p.y,dist=Math.hypot(dx,dy);
   if(dist<3){draw();return}
   const angle=Math.atan2(dy,dx),power=Math.min(dist,40)/40*4.2;
   cv.onpointerdown=cv.onpointermove=cv.onpointerup=null;
   carromShoot(angle,power);
  };
+ cv.onpointercancel=()=>{dragging=false;draw()};
 }
 function carromHtml(){
  if(!CARROM)return '';
