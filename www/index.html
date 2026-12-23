@@ -1863,19 +1863,25 @@ function partyNextTurn(d,fromUid){
  return fromUid;
 }
 /* ---------- Ludo ----------
-   The track is a 52-cell loop around a 14x14 grid; players enter at
-   evenly-spaced points on it and each peels off into their own 6-cell
-   home run near where they started. */
+   A real 15x15 cross-shaped board: four 6x6 coloured yards in the
+   corners, a 3-wide arm reaching from each yard to the centre, and a
+   52-cell track running around the arms. Each colour's private home
+   column is the middle lane of its own arm. The track is built as one
+   13-cell quarter, rotated three times to fill the other three arms
+   (the board has exact 4-fold symmetry), so it always shows all four
+   sides and colours, however many people are actually seated. */
 const LUDO_PATH=(()=>{
- const p=[];
- for(let c=0;c<14;c++)p.push([0,c]);
- for(let r=1;r<14;r++)p.push([r,13]);
- for(let c=12;c>=0;c--)p.push([13,c]);
- for(let r=12;r>=1;r--)p.push([r,0]);
+ const q=[[6,1],[6,2],[6,3],[6,4],[6,5],[5,6],[4,6],[3,6],[2,6],[1,6],[0,6],[0,7],[0,8]];
+ const rot=([r,c])=>[c,14-r];
+ const p=q.slice();let cur=q;
+ for(let k=0;k<3;k++){cur=cur.map(rot);p.push(...cur)}
  return p;
 })();
 const LUDO_SLOTS={2:[0,26],3:[0,13,26],4:[0,13,26,39]};
-const LUDO_COLORS=['var(--a1)','var(--a2)','var(--a3)','#f59e0b'];
+const LUDO_ALL_ENTRIES=[0,13,26,39];
+const LUDO_COLORS=['#e03131','#2f9e44','#f5b400','#1971c2'];
+const LUDO_YARDS=[[0,0],[0,9],[9,9],[9,0]];
+const LUDO_NEST=[[1,1],[1,3],[3,1],[3,3]];
 function ludoHomeCells(entry){
  const [r0,c0]=LUDO_PATH[(entry+50)%52],r1=7,c1=7,cells=[];
  for(let i=1;i<=6;i++){const t=i/6;cells.push([Math.round(r0+(r1-r0)*t),Math.round(c0+(c1-c0)*t)])}
@@ -2009,13 +2015,13 @@ function ludoHtml(){
  const d=LUDO.room;
  if(!d)return '<div class="card" id="games-ludo" style="margin-top:16px"><p class="mute sm">Connecting to the game\u2026</p></div>';
  const waiting=d.status==='waiting',resigned=d.resigned||{};
- const myColor=LUDO_COLORS[d.players.indexOf(FBUID)]||LUDO_COLORS[0];
- const cellAt={},homesByPlayer=[];
+ const cellAt={};
  const put=(r,c,html)=>{const k=r+','+c;cellAt[k]=(cellAt[k]||'')+html};
- const dot=color=>'<div style="width:62%;height:62%;border-radius:50%;background:'+color+';border:2px solid rgba(0,0,0,.25)"></div>';
+ const dot=color=>'<div style="width:62%;height:62%;border-radius:50%;background:'+color+';border:2px solid rgba(0,0,0,.35);box-shadow:0 1px 2px rgba(0,0,0,.3)"></div>';
+ const myTurn=d.status==='active'&&d.turnUid===FBUID&&!resigned[FBUID];
+ const moves=myTurn&&d.dice?ludoLegalMoves(d,FBUID,d.dice):[];
  d.players.forEach((uid,i)=>{
   const entry=ludoEntryIdx(d,uid),home=ludoHomeCells(entry),color=LUDO_COLORS[i]||LUDO_COLORS[0];
-  homesByPlayer.push({home,color});
   const toks=(d.tokens||{})[uid]||[-1,-1,-1,-1];
   toks.forEach((p,ti)=>{
    if(p<0||p>56)return;
@@ -2023,31 +2029,59 @@ function ludoHtml(){
    put(r,c,uid===FBUID?('<button type="button" data-a="ludo-tok" data-i="'+ti+'" style="all:unset;cursor:pointer;display:flex;align-items:center;justify-content:center;width:100%;height:100%">'+dot(color)+'</button>'):dot(color));
   });
  });
+ // Every colour's home column is tinted on the board whether or not
+ // that colour actually has a player this game, so the board always
+ // reads as a real 4-colour Ludo board rather than a shape that
+ // changes with the player count.
+ const homeColorAt={};
+ LUDO_ALL_ENTRIES.forEach((e,yi)=>{ludoHomeCells(e).forEach(([r,c])=>{homeColorAt[r+','+c]=LUDO_COLORS[yi]})});
+ const safeSet={};LUDO_ALL_ENTRIES.forEach(e=>{const [r,c]=LUDO_PATH[e];safeSet[r+','+c]=1});
  let grid='';
- for(let r=0;r<14;r++)for(let c=0;c<14;c++){
-  const onLoop=r===0||r===13||c===0||c===13;
-  const homeOwner=homesByPlayer.find(h=>h.home.some(([hr,hc])=>hr===r&&hc===c));
-  const bg=onLoop?'var(--w08)':homeOwner?homeOwner.color:'transparent';
-  grid+='<div style="position:relative;aspect-ratio:1;background:'+bg+';opacity:'+(homeOwner?'.35':'1')+';border:1px solid rgba(255,255,255,.04)">'+(cellAt[r+','+c]||'')+'</div>';
+ for(let r=0;r<15;r++)for(let c=0;c<15;c++){
+  const yi=LUDO_YARDS.findIndex(([yr,yc])=>r>=yr&&r<yr+6&&c>=yc&&c<yc+6);
+  let inner='',bg='transparent',op='1';
+  if(yi>=0){
+   const color=LUDO_COLORS[yi],yr=LUDO_YARDS[yi][0],yc=LUDO_YARDS[yi][1];
+   bg=color;op='.22';
+   const ni=LUDO_NEST.findIndex(([nr,nc])=>yr+nr===r&&yc+nc===c);
+   if(ni>=0){
+    const uid=d.players[yi],toks=uid?((d.tokens||{})[uid]||[-1,-1,-1,-1]):null;
+    const hasTok=!!(toks&&toks[ni]===-1),clickable=uid===FBUID&&hasTok&&moves.includes(ni);
+    inner='<div style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;background:rgba(255,255,255,.22);border-radius:50%;margin:6%">'
+     +(hasTok?(clickable?('<button type="button" data-a="ludo-tok" data-i="'+ni+'" style="all:unset;cursor:pointer;width:100%;height:100%;display:flex;align-items:center;justify-content:center">'+dot(color)+'</button>'):dot(color)):'')
+     +'</div>';
+   }
+  }else if(r>=6&&r<=8&&c>=6&&c<=8){
+   const top=LUDO_COLORS[1],right=LUDO_COLORS[2],bottom=LUDO_COLORS[3],left=LUDO_COLORS[0];
+   if(r===7&&c===7)bg='#fff';
+   else if(r===6&&c===7)bg=top;
+   else if(r===7&&c===8)bg=right;
+   else if(r===8&&c===7)bg=bottom;
+   else if(r===7&&c===6)bg=left;
+   else if(r===6&&c===6)bg='linear-gradient(135deg,'+top+' 50%,'+left+' 50%)';
+   else if(r===6&&c===8)bg='linear-gradient(225deg,'+top+' 50%,'+right+' 50%)';
+   else if(r===8&&c===8)bg='linear-gradient(315deg,'+bottom+' 50%,'+right+' 50%)';
+   else bg='linear-gradient(45deg,'+bottom+' 50%,'+left+' 50%)';
+  }else{
+   const hc=homeColorAt[r+','+c];
+   if(hc){bg=hc;op='.3'}
+   if(safeSet[r+','+c])inner='<div style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;font-size:11px;opacity:.55">\u2726</div>';
+  }
+  grid+='<div style="position:relative;aspect-ratio:1;background:'+bg+';opacity:'+op+';border:1px solid rgba(255,255,255,.06)">'+inner+(cellAt[r+','+c]||'')+'</div>';
  }
- const myTurn=d.status==='active'&&d.turnUid===FBUID&&!resigned[FBUID];
- const mine=(d.tokens||{})[FBUID]||[-1,-1,-1,-1];
- const moves=myTurn&&d.dice?ludoLegalMoves(d,FBUID,d.dice):[];
- const yard=myTurn&&d.dice?mine.map((p,i)=>p===-1?('<button type="button" data-a="ludo-tok" data-i="'+i+'" style="width:30px;height:30px;border-radius:50%;background:'+myColor+';border:2px solid rgba(0,0,0,.25);cursor:pointer"></button>'):'').join(''):'';
  let status;
  if(waiting)status='Share your code below \u2014 waiting for more friends to join ('+d.players.length+' of '+d.maxPlayers+').';
  else if(d.status==='done')status=d.winner===FBUID?'You won this one.':(d.winner?'Someone else won this one.':'Game over.');
  else if(resigned[FBUID])status='You left this game.';
  else if(!myTurn)status='Waiting for the next player.';
  else if(!d.dice)status='Your roll.';
- else if(moves.length)status='Move a token \u2014 you rolled a '+d.dice+'.';
+ else if(moves.length)status='Move a token \u2014 you rolled a '+d.dice+'. Tap a token on the board to move it.';
  else status='No move for a '+d.dice+' \u2014 passing the turn\u2026';
  return '<div class="card" id="games-ludo" style="margin-top:16px">'
   +'<div class="ch" style="margin:0"><b class="l">Ludo</b><button type="button" class="lnk" data-a="ludo-exit">Leave</button></div>'
   +(waiting?'<div class="row" style="margin-top:8px;align-items:center;gap:8px"><code style="font-size:13px;background:var(--w08);padding:6px 10px;border-radius:8px">'+esc(LUDO.roomId)+'</code><button type="button" class="btn ghost" data-a="code-copy-room-ludo">Copy code</button></div>':'')
   +'<p class="mute sm" style="margin-top:8px">'+esc(status)+'</p>'
-  +'<div style="display:grid;grid-template-columns:repeat(14,1fr);max-width:420px;margin:10px auto 0;border:1px solid var(--line);border-radius:8px;overflow:hidden">'+grid+'</div>'
-  +(yard?('<div class="row" style="justify-content:center;gap:8px;margin-top:10px">'+yard+'</div>'):'')
+  +'<div style="display:grid;grid-template-columns:repeat(15,1fr);max-width:450px;margin:10px auto 0;border:2px solid rgba(0,0,0,.4);border-radius:8px;overflow:hidden;background:#15151a">'+grid+'</div>'
   +(myTurn&&d.status==='active'?('<div style="margin-top:12px;display:flex;gap:10px;align-items:center;justify-content:center">'
    +(d.dice?('<b style="font-size:22px">'+'\u2680\u2681\u2682\u2683\u2684\u2685'[d.dice-1]+'</b>'):'<button type="button" class="btn" data-a="ludo-roll">Roll the dice</button>')
    +'</div>'):'')
@@ -2212,8 +2246,14 @@ function carromDraw(ctx,pieces,strikerXY){
  ctx.clearRect(0,0,W,H);
  ctx.fillStyle='#caa472';ctx.fillRect(0,0,W,H);
  ctx.strokeStyle='rgba(0,0,0,.4)';ctx.lineWidth=2;ctx.strokeRect(1,1,W-2,H-2);
+ // Centre circle and the quarter-circle arcs by each pocket, the way a
+ // real carrom board is marked.
+ ctx.strokeStyle='rgba(0,0,0,.3)';ctx.lineWidth=1;
+ ctx.beginPath();ctx.arc(S(50),S(50),S(16),0,7);ctx.stroke();
+ ctx.beginPath();ctx.arc(S(50),S(50),S(2),0,7);ctx.stroke();
+ CARROM_POCKETS.forEach(([px,py])=>{ctx.beginPath();ctx.arc(S(px),S(py),S(14),0,7);ctx.stroke()});
  ctx.fillStyle='#2a2016';
- CARROM_POCKETS.forEach(([px,py])=>{ctx.beginPath();ctx.arc(S(px),S(py),S(CARROM_POCKET_R)*.5,0,7);ctx.fill()});
+ CARROM_POCKETS.forEach(([px,py])=>{ctx.beginPath();ctx.arc(S(px),S(py),S(CARROM_POCKET_R)*.65,0,7);ctx.fill();ctx.strokeStyle='rgba(255,255,255,.15)';ctx.lineWidth=1;ctx.stroke()});
  pieces.filter(p=>p.alive).forEach(p=>{
   ctx.beginPath();ctx.arc(S(p.x),S(p.y),S(CARROM_R),0,7);
   ctx.fillStyle=p.color==='q'?'#d23b3b':(CARROM_COLORS[p.color]||'#999');
@@ -2230,7 +2270,13 @@ function carromMount(){
  const d=CARROM.room,myIdx=d.players.indexOf(FBUID),side=CARROM_SIDES[myIdx]||'b';
  const myTurn=d.status==='active'&&d.turnUid===FBUID&&!(d.resigned||{})[FBUID];
  const strikerPt=()=>carromStrikerPoint(side,CARROM.strikerT!=null?CARROM.strikerT:0.5);
- const draw=()=>carromDraw(cv.getContext('2d'),d.pieces||[],myTurn?strikerPt():null);
+ // The striker belongs to whoever's turn it is, not just to "me" --
+ // show it resting on the current shooter's own edge at all times
+ // (mine draggable along the baseline, anyone else's at the middle of
+ // theirs), so the board never looks like a piece is simply missing.
+ const turnIdx=d.players.indexOf(d.turnUid),turnSide=CARROM_SIDES[turnIdx>=0?turnIdx:0]||'b';
+ const activeStrikerPt=()=>myTurn?strikerPt():carromStrikerPoint(turnSide,0.5);
+ const draw=()=>carromDraw(cv.getContext('2d'),d.pieces||[],d.status==='active'?activeStrikerPt():null);
  draw();
  if(!myTurn){cv.onpointerdown=cv.onpointermove=cv.onpointerup=null;return}
  let dragging=false;
