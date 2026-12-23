@@ -183,6 +183,7 @@ main{padding:18px max(16px,3vw) 120px;max-width:1240px;width:100%;margin:0 auto}
  <div class="brand"><span class="logo" data-i="spark"></span><span>Niyyah</span></div>
  <button type="button" class="chip" id="lic-chip" data-a="lic-open" hidden></button>
  <span id="sync" class="sync" role="status">Connecting</span>
+ <button type="button" class="chip" id="acct-chip" data-a="acct-open" hidden></button>
  <button class="btn ghost" id="inst" data-a="install" hidden>Install app</button>
  <button class="ib" data-a="coach" data-i="chat" aria-label="Open your coach"></button>
  <button type="button" class="ib" id="mode-tg" data-a="mode-tg" aria-label="Switch to light mode"></button>
@@ -1014,6 +1015,7 @@ const allConf=()=>MODE==='local'||COLS.every(c=>conf[c]);
    means a trial's real start date survives a reinstall (it lives in the account,
    not the browser). See backend/firebase/README.md. */
 let FBUID=null;
+let FBNAME=null,FBPHOTO=null,FBEMAIL=null;
 let CONNECTING=false;
 function fsAdapter(uid){
  const fb=window.__fb,{db,collection,doc,setDoc:fsSet,deleteDoc,onSnapshot}=fb;
@@ -1055,7 +1057,7 @@ async function tryFirebaseDb(){
  }
  return mkFbDb(user);
 }
-function mkFbDb(user){FBUID=user.uid;return fsAdapter(user.uid)}
+function mkFbDb(user){FBUID=user.uid;FBNAME=user.displayName||null;FBPHOTO=user.photoURL||null;FBEMAIL=user.email||null;return fsAdapter(user.uid)}
 async function connect(){
  if(MODE==='db'||CONNECTING)return;
  CONNECTING=true;
@@ -1068,10 +1070,19 @@ async function connect(){
  if(FBUID){const migKey='p27:migrated:'+FBUID;try{
   if(!localStorage.getItem(migKey)){
    loadLocal();
-   const hasLocal=COLS.some(c=>Object.keys(S[c]).length);
-   if(hasLocal){const snaps=await Promise.all(COLS.map(c=>new Promise(res=>{const un=db.collection(c).onSnapshot(s=>{un&&un();res(s)})})));
-    const serverEmpty=snaps.every(s=>s.docs.length===0);
-    if(serverEmpty)for(const c of COLS)for(const id of Object.keys(S[c]))await db.collection(c).doc(id).set(strip(S[c][id]));
+   // Push per collection, not all-or-nothing: a different device signing
+   // into this same account earlier (even just once, long enough to get a
+   // trial doc written under meta) used to make the server look
+   // "not empty" as a whole and silently skip migrating every other
+   // collection, which is how a laptop's actual planner history could be
+   // dropped the moment a phone had signed in first. 'meta' itself is
+   // never auto-pushed here -- it holds per-device odds and ends (Gist
+   // token, theme) as well as the account-level trial/license this
+   // migration must not clobber.
+   const migCols=COLS.filter(c=>c!=='meta');
+   const localCols=migCols.filter(c=>Object.keys(S[c]).length);
+   if(localCols.length){const snaps=await Promise.all(localCols.map(c=>new Promise(res=>{const un=db.collection(c).onSnapshot(s=>{un&&un();res([c,s])})})));
+    for(const [c,s] of snaps)if(s.docs.length===0)for(const id of Object.keys(S[c]))await db.collection(c).doc(id).set(strip(S[c][id]));
    }
    localStorage.setItem(migKey,'1');
   }
@@ -2999,7 +3010,13 @@ function licState(){if(!saleOn())return 'off';
   const req=S.meta.licenseRequest;if(req&&Date.now()-(req.at||0)<30*60000)return 'verifying';
   return trialLeft()>0?'trial':'locked'}
  const l=licGet();if(l&&l.ok)return 'paid';return trialLeft()>0?'trial':'locked'}
+function rAcctChip(){const chip=$('#acct-chip');if(!chip)return;
+ if(!dbSignedIn()){chip.hidden=true;return}
+ const name=FBNAME||FBEMAIL||'Signed in',initial=esc((FBNAME||FBEMAIL||'?').trim()[0]||'?').toUpperCase();
+ chip.innerHTML=(FBPHOTO?'<img src="'+esc(FBPHOTO)+'" alt="" style="width:20px;height:20px;border-radius:50%;vertical-align:-5px;margin-right:6px">':'<span style="display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;background:var(--acc,#2563eb);color:#fff;font-size:11px;vertical-align:-5px;margin-right:6px">'+initial+'</span>')+esc(name);
+ chip.hidden=false}
 function rLic(){const st=licState(),chip=$('#lic-chip'),lk=$('#lock');
+ rAcctChip();
  if(chip){chip.hidden=!(st==='trial'||st==='verifying');if(st==='trial')chip.textContent='Trial: '+pl(trialLeft(),'day')+' left';if(st==='verifying')chip.textContent='Verifying your key…'}
  if(lk)lk.hidden=st!=='locked';
  if(st==='locked'&&lk&&!lk.dataset.r){lk.dataset.r='1';lk.querySelector('.ob').innerHTML='<div class="hero-ic">'+ic('spark')+'</div><h2>Your free week is over.</h2><p class="mute">Everything you added is still here. Enter the license key from your purchase email to keep going. One key works on up to '+SALE.maxDevices+' of your devices.</p><label>License key<input id="lic-k" autocomplete="off" placeholder="XXXXXXXX-XXXXXXXX-XXXXXXXX-XXXXXXXX"></label><p class="mute sm" id="lic-m" style="margin-top:8px"></p><div class="ob-nav">'+(SALE.buy?'<a class="btn ghost" href="'+esc(SALE.buy)+'" target="_blank" rel="noopener">Buy a key</a>':'<span></span>')+'<button type="button" class="btn" data-a="lic-go">Unlock</button></div><p class="dim sm" style="margin-top:12px">Need your data out first? <button type="button" class="lnk" data-a="dl-data" style="min-height:0;padding:0">Download a backup</button>.</p>'}}
@@ -3023,7 +3040,9 @@ Object.assign(A,{
    await fb.signInWithPopup(fb.auth,new fb.GoogleAuthProvider());
   }
   $('#acct').hidden=true;FBSKIP=false;connect();scheduleRender()}catch(e){rAcct('Sign-in did not go through. Try again.')}finally{b.disabled=false}},
- 'acct-skip':()=>{$('#acct').hidden=true;FBSKIP=true;connect()}
+ 'acct-skip':()=>{$('#acct').hidden=true;FBSKIP=true;connect()},
+ 'acct-open':()=>{openDlg('Signed in','<p class="mute">'+esc(FBNAME||'')+(FBNAME&&FBEMAIL?'<br>':'')+esc(FBEMAIL||'')+'</p><p class="dim sm" style="margin-top:8px">Your plan, trial and license all follow this account across every device you sign into.</p>',null,'<button type="button" class="btn danger sp" data-a="acct-signout">Sign out</button>',true)},
+ 'acct-signout':async()=>{try{const fb=window.__fb;if(fb&&fb.auth)await fb.signOut(fb.auth)}catch(e){}location.reload()}
 });
 Object.assign(A,{
  'lic-go':async b=>{const k=(($('#lic-k')||{}).value||'').trim(),m=$('#lic-m');if(!k){m.textContent='Paste your key first.';return}
