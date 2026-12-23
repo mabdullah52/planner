@@ -3237,10 +3237,17 @@ function licState(){if(!saleOn())return 'off';
   const req=S.meta.licenseRequest;if(req&&Date.now()-(req.at||0)<30*60000)return 'verifying';
   return trialLeft()>0?'trial':'locked'}
  const l=licGet();if(l&&l.ok)return 'paid';return trialLeft()>0?'trial':'locked'}
+function acctInitialBadge(initial){return '<span style="display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;background:var(--acc,#2563eb);color:#fff;font-size:11px;vertical-align:-5px;margin-right:6px">'+initial+'</span>'}
+function acctPhotoErr(el,initial){el.outerHTML=acctInitialBadge(initial)}
 function rAcctChip(){const chip=$('#acct-chip');if(!chip)return;
  if(!dbSignedIn()){chip.hidden=true;return}
  const name=FBNAME||FBEMAIL||'Signed in',initial=esc((FBNAME||FBEMAIL||'?').trim()[0]||'?').toUpperCase();
- chip.innerHTML=(FBPHOTO?'<img src="'+esc(FBPHOTO)+'" alt="" style="width:20px;height:20px;border-radius:50%;vertical-align:-5px;margin-right:6px">':'<span style="display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;background:var(--acc,#2563eb);color:#fff;font-size:11px;vertical-align:-5px;margin-right:6px">'+initial+'</span>')+'<span class="chip-label">'+esc(name)+'</span>';
+ // referrerpolicy="no-referrer" matters here: Google's photo CDN will
+ // silently refuse the request (broken-image icon, no console error) when
+ // it sees the app's own origin as the referrer, which is exactly what
+ // happens inside the Android app's WebView. Dropping the referrer fixes
+ // that; onerror is a safety net for any other reason the photo can't load.
+ chip.innerHTML=(FBPHOTO?'<img src="'+esc(FBPHOTO)+'" alt="" referrerpolicy="no-referrer" onerror="acctPhotoErr(this,\''+initial+'\')" style="width:20px;height:20px;border-radius:50%;vertical-align:-5px;margin-right:6px;object-fit:cover">':acctInitialBadge(initial))+'<span class="chip-label">'+esc(name)+'</span>';
  chip.hidden=false}
 function rLic(){const st=licState(),chip=$('#lic-chip'),lk=$('#lock');
  rAcctChip();
