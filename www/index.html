@@ -1625,6 +1625,26 @@ function quizHtml(){
 const CODE_CHARS='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const roomCode=()=>{let s='';for(let i=0;i<6;i++)s+=CODE_CHARS[Math.floor(Math.random()*CODE_CHARS.length)];return s};
 const PIECE_CH={p:'\u265F',n:'\u265E',b:'\u265D',r:'\u265C',q:'\u265B',k:'\u265A',P:'\u2659',N:'\u2658',B:'\u2657',R:'\u2656',Q:'\u2655',K:'\u2654'};
+/* ---------- playing the computer, instead of waiting for a friend ----------
+   A local game never touches Firestore and never needs sign-in: "the
+   room" is just a plain object held on X.room, the bot's "moves" are
+   plain function calls instead of someone else's writes arriving over
+   the network, and myUid(X) stands in for FBUID so the exact same
+   render and move-validation code works for both a real match and one
+   against the computer. partyCommit() is the one place that decides
+   whether a change goes to Firestore or just updates the local object
+   in place; after it applies a local change, it lets the bot take its
+   turn on a short delay if the game is now waiting on one. */
+function myUid(X){return X&&X.local?'me':FBUID}
+async function partyCommit(X,ref,patch,onBotTurn){
+ if(X&&X.local){
+  Object.assign(X.room,patch,{updatedAt:Date.now()});
+  scheduleRender();
+  if(X.room.status==='active'&&typeof X.room.turnUid==='string'&&X.room.turnUid.indexOf('bot')===0&&onBotTurn)setTimeout(()=>{if(X===LUDO||X===CARROM||X===CHESS)onBotTurn()},650);
+  return true;
+ }
+ try{await window.__fb.updateDoc(ref,patch);return true}catch(e){return false}
+}
 let CHESS=null;
 function fbRoomsCol(){const fb=window.__fb;return fb&&fb.db?fb.collection(fb.db,'gameRooms'):null}
 async function loadChessLib(){if(window.Chess)return window.Chess;const m=await import('https://cdn.jsdelivr.net/npm/chess.js@1/+esm');window.Chess=m.Chess;return m.Chess}
@@ -1700,40 +1720,98 @@ function chessOpen(code){
  setTimeout(()=>{const el=$('#games-chess');if(el)el.scrollIntoView({behavior:'smooth',block:'start'})},30);
 }
 function chessClose(){if(CHESS){if(CHESS.unsub)try{CHESS.unsub()}catch(e){}if(CHESS.watchdog)clearInterval(CHESS.watchdog)}CHESS=null}
+// A very small, deliberately imperfect chess bot: material count plus a
+// short look-ahead, with the move order shuffled before each search so
+// it doesn't always play the identical "best" line in a given position
+// -- enough to give a beginner a real game without being unbeatable.
+const CHESS_VALS={p:1,n:3,b:3,r:5,q:9,k:0};
+function chessEval(game){
+ let score=0;
+ game.board().forEach(row=>row.forEach(sq=>{if(sq)score+=(sq.color==='w'?1:-1)*(CHESS_VALS[sq.type]||0)}));
+ return score;
+}
+function chessShuffled(arr){for(let i=arr.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[arr[i],arr[j]]=[arr[j],arr[i]]}return arr}
+function chessNegamax(game,depth,alpha,beta,sign){
+ if(depth===0||game.isGameOver())return sign*chessEval(game);
+ let best=-Infinity;
+ for(const m of chessShuffled(game.moves({verbose:true}))){
+  game.move(m);
+  const val=-chessNegamax(game,depth-1,-beta,-alpha,-sign);
+  game.undo();
+  if(val>best)best=val;
+  if(best>alpha)alpha=best;
+  if(alpha>=beta)break;
+ }
+ return best;
+}
+function chessPickBotMove(game,color){
+ const moves=chessShuffled(game.moves({verbose:true}));
+ if(!moves.length)return null;
+ const sign=color==='w'?1:-1;
+ let bestMove=moves[0],bestVal=-Infinity;
+ moves.forEach(m=>{
+  game.move(m);
+  const val=-chessNegamax(game,2,-Infinity,Infinity,-sign);
+  game.undo();
+  if(val>bestVal){bestVal=val;bestMove=m}
+ });
+ return bestMove;
+}
+function chessBotTurn(){
+ if(!CHESS||!CHESS.local||!CHESS.room)return;
+ const d=CHESS.room;
+ if(d.status!=='active'||d.turnUid!=='bot')return;
+ const mv=chessPickBotMove(CHESS.chess,'b');
+ if(!mv){chessApplyPostMove(d,'bot');return}
+ CHESS.chess.move(mv);
+ chessApplyPostMove(d,'bot');
+}
+async function chessApplyPostMove(d,uid){
+ const nextTurnUid=d.creatorUid===uid?d.opponentUid:d.creatorUid;
+ const over=CHESS.chess.isGameOver();
+ const mySide=d.creatorUid===uid?'w':'b';
+ const winner=over?(CHESS.chess.isDraw()?'draw':(mySide==='w'?d.creatorUid:d.opponentUid)):null;
+ const fb=window.__fb,col=fbRoomsCol(),ref=CHESS.local?null:fb.doc(col,CHESS.roomId);
+ const ok=await partyCommit(CHESS,ref,{fen:CHESS.chess.fen(),turnUid:nextTurnUid,status:over?'done':'active',winner},chessBotTurn);
+ if(!ok)toast('That move didn\u2019t save \u2014 check your connection.');
+}
 async function chessMove(from,to){
  if(!CHESS||!CHESS.room)return;
  const d=CHESS.room;
- if(d.status!=='active'||d.turnUid!==FBUID)return;
+ if(d.status!=='active'||d.turnUid!==myUid(CHESS))return;
  let mv;try{mv=CHESS.chess.move({from,to,promotion:'q'})}catch(e){mv=null}
  if(!mv){scheduleRender();return}
- const nextTurnUid=d.creatorUid===FBUID?d.opponentUid:d.creatorUid;
- const over=CHESS.chess.isGameOver();
- const mySide=d.creatorUid===FBUID?'w':'b';
- const winner=over?(CHESS.chess.isDraw()?'draw':(mySide==='w'?d.creatorUid:d.opponentUid)):null;
- const fb=window.__fb,col=fbRoomsCol();
- try{await fb.updateDoc(fb.doc(col,CHESS.roomId),{fen:CHESS.chess.fen(),turnUid:nextTurnUid,status:over?'done':'active',winner,updatedAt:Date.now()})}
- catch(e){toast('That move didn\u2019t save \u2014 check your connection.')}
+ chessApplyPostMove(d,myUid(CHESS));
 }
 async function chessResign(){
  if(!CHESS||!CHESS.room)return;
- const d=CHESS.room,otherUid=d.creatorUid===FBUID?d.opponentUid:d.creatorUid;
+ const d=CHESS.room,me=myUid(CHESS),otherUid=d.creatorUid===me?d.opponentUid:d.creatorUid;
  if(!otherUid)return;
- const fb=window.__fb,col=fbRoomsCol();
- try{await fb.updateDoc(fb.doc(col,CHESS.roomId),{status:'done',winner:otherUid,updatedAt:Date.now()})}catch(e){}
+ const fb=window.__fb,col=fbRoomsCol(),ref=CHESS.local?null:fb.doc(col,CHESS.roomId);
+ await partyCommit(CHESS,ref,{status:'done',winner:otherUid});
+}
+async function chessCreateBot(){
+ try{await loadChessLib()}catch(e){toast('Could not load the chess engine \u2014 check your connection and try again.');return}
+ chessClose();
+ CHESS={roomId:'BOT',local:true,chess:new window.Chess(),selected:null,unsub:null,watchdog:null,
+  room:{game:'chess',creatorUid:'me',opponentUid:'bot',fen:new window.Chess().fen(),turnUid:'me',status:'active',winner:null,createdAt:Date.now(),updatedAt:Date.now()}};
+ gameTimerStart();location.hash='#games';scheduleRender();
+ setTimeout(()=>{const el=$('#games-chess');if(el)el.scrollIntoView({behavior:'smooth',block:'start'})},30);
 }
 function chessEntry(){
- if(!dbSignedIn()){toast('Sign in to play online with a friend.');return}
- openDlg('Chess','<p class="mute sm">Start a new game and share the code with a friend, or join theirs.</p>'
-  +'<div style="margin-top:12px"><button type="button" class="btn" style="width:100%" data-a="chess-create-go">Start a new game</button></div>'
-  +'<div class="row" style="gap:8px;margin-top:16px;align-items:flex-end"><label style="flex:1;margin:0">Join with a code<input name="jcode" id="chess-jcode" autocomplete="off" placeholder="e.g. A7K3QZ" style="text-transform:uppercase"></label><button type="button" class="btn ghost" data-a="chess-join-go">Join</button></div>'
+ openDlg('Chess','<p class="mute sm">Play the computer right away, or start a game and share the code with a friend.</p>'
+  +'<div style="margin-top:12px"><button type="button" class="btn" style="width:100%" data-a="chess-vsbot">Play the computer</button></div>'
+  +(dbSignedIn()?('<div style="margin-top:10px"><button type="button" class="btn ghost" style="width:100%" data-a="chess-create-go">Start a new game with a friend</button></div>'
+   +'<div class="row" style="gap:8px;margin-top:16px;align-items:flex-end"><label style="flex:1;margin:0">Join with a code<input name="jcode" id="chess-jcode" autocomplete="off" placeholder="e.g. A7K3QZ" style="text-transform:uppercase"></label><button type="button" class="btn ghost" data-a="chess-join-go">Join</button></div>')
+   :'<p class="dim sm" style="margin-top:14px">Sign in to play a friend online with a room code.</p>')
   ,null,'',true);
 }
 function chessHtml(){
  if(!CHESS)return '';
  const d=CHESS.room;
  if(!d)return '<div class="card" id="games-chess" style="margin-top:16px"><p class="mute sm">Connecting to the game\u2026</p></div>';
- const mySide=d.creatorUid===FBUID?'w':'b',board=CHESS.chess.board(),waiting=d.status==='waiting';
- const myTurn=d.status==='active'&&d.turnUid===FBUID;
+ const me=myUid(CHESS),mySide=d.creatorUid===me?'w':'b',board=CHESS.chess.board(),waiting=d.status==='waiting';
+ const myTurn=d.status==='active'&&d.turnUid===me;
  // When a piece is selected, show every square it can legally move to --
  // a filled dot on an empty square, a ring around a square it can capture
  // on -- so someone who doesn't know chess well can see where they're
@@ -1757,10 +1835,10 @@ function chessHtml(){
  }
  let status;
  if(waiting)status='Share your code below \u2014 waiting for your friend to join.';
- else if(d.status==='done')status=d.winner==='draw'?'Game over \u2014 a draw.':(d.winner===FBUID?'You won this one.':'Your friend won this one.');
- else status=myTurn?'Your move.':'Waiting for your friend\u2019s move.';
+ else if(d.status==='done')status=d.winner==='draw'?'Game over \u2014 a draw.':(d.winner===me?'You won this one.':(CHESS.local?'The computer won this one.':'Your friend won this one.'));
+ else status=myTurn?'Your move.':(CHESS.local?'The computer is thinking\u2026':'Waiting for your friend\u2019s move.');
  return '<div class="card" id="games-chess" style="margin-top:16px">'
-  +'<div class="ch" style="margin:0"><b class="l">Chess</b><button type="button" class="lnk" data-a="chess-exit">Leave</button></div>'
+  +'<div class="ch" style="margin:0"><b class="l">Chess'+(CHESS.local?' \u2014 vs computer':'')+'</b><button type="button" class="lnk" data-a="chess-exit">Leave</button></div>'
   +(waiting?'<div class="row" style="margin-top:8px;align-items:center;gap:8px"><code style="font-size:13px;background:var(--w08);padding:6px 10px;border-radius:8px">'+esc(CHESS.roomId)+'</code><button type="button" class="btn ghost" data-a="code-copy-room">Copy code</button></div>':'')
   +'<p class="mute sm" style="margin-top:8px">'+esc(status)+'</p>'
   +'<div style="display:grid;max-width:360px;margin:10px auto 0;border:1px solid var(--line);border-radius:8px;overflow:hidden">'+rows+'</div>'
@@ -1889,12 +1967,25 @@ function ludoHomeCells(entry){
 }
 let LUDO=null;
 function ludoEntry(){
- if(!dbSignedIn()){toast('Sign in to play online with a friend.');return}
- openDlg('Ludo','<p class="mute sm">Start a new game and share the code with up to three friends, or join theirs.</p>'
-  +'<p class="mute sm" style="margin-top:12px">How many players?</p>'
-  +'<div class="pills" style="margin-top:6px">'+[2,3,4].map(n=>'<button type="button" class="pill" style="--c:var(--a1)" data-a="ludo-create-go" data-n="'+n+'">'+n+'</button>').join('')+'</div>'
-  +'<div class="row" style="gap:8px;margin-top:16px;align-items:flex-end"><label style="flex:1;margin:0">Join with a code<input name="jcode" id="ludo-jcode" autocomplete="off" placeholder="e.g. A7K3QZ" style="text-transform:uppercase"></label><button type="button" class="btn ghost" data-a="ludo-join-go">Join</button></div>'
+ openDlg('Ludo','<p class="mute sm">Play the computer right away \u2014 pick how many seats, the rest are filled by bots \u2014 or start a room and share the code with friends.</p>'
+  +'<p class="mute sm" style="margin-top:12px">Play the computer</p>'
+  +'<div class="pills" style="margin-top:6px">'+[2,3,4].map(n=>'<button type="button" class="pill" style="--c:var(--a1)" data-a="ludo-vsbot-go" data-n="'+n+'">'+n+' seats</button>').join('')+'</div>'
+  +(dbSignedIn()?('<p class="mute sm" style="margin-top:16px">Play friends online</p>'
+   +'<div class="pills" style="margin-top:6px">'+[2,3,4].map(n=>'<button type="button" class="pill" style="--c:var(--a1)" data-a="ludo-create-go" data-n="'+n+'">'+n+'</button>').join('')+'</div>'
+   +'<div class="row" style="gap:8px;margin-top:16px;align-items:flex-end"><label style="flex:1;margin:0">Join with a code<input name="jcode" id="ludo-jcode" autocomplete="off" placeholder="e.g. A7K3QZ" style="text-transform:uppercase"></label><button type="button" class="btn ghost" data-a="ludo-join-go">Join</button></div>')
+   :'<p class="dim sm" style="margin-top:14px">Sign in to play friends online with a room code.</p>')
   ,null,'',true);
+}
+function ludoNewTokens(uid){const t={};t[uid]=[-1,-1,-1,-1];return t}
+function ludoCreateBot(maxPlayers){
+ ludoClose();
+ const players=['me'];for(let i=1;i<maxPlayers;i++)players.push('bot'+i);
+ const tokens={};players.forEach(uid=>{tokens[uid]=[-1,-1,-1,-1]});
+ LUDO={roomId:'BOT',local:true,unsub:null,
+  room:{game:'ludo',creatorUid:'me',players,maxPlayers,status:'active',winner:null,
+   turnUid:'me',dice:null,tokens,resigned:{},createdAt:Date.now(),updatedAt:Date.now()}};
+ gameTimerStart();location.hash='#games';scheduleRender();
+ setTimeout(()=>{const el=$('#games-ludo');if(el)el.scrollIntoView({behavior:'smooth',block:'start'})},30);
 }
 async function ludoCreate(maxPlayers){
  if(!dbSignedIn()){toast('Sign in to play online with a friend.');return}
@@ -1954,79 +2045,123 @@ function ludoLegalMoves(d,uid,dice){
  });
  return out;
 }
-async function ludoRoll(){
- if(!LUDO||!LUDO.room)return;
- const d=LUDO.room;if(d.status!=='active'||d.turnUid!==FBUID||d.dice)return;
- const fb=window.__fb,ref=fb.doc(partyRoomsCol(),LUDO.roomId),dice=1+Math.floor(Math.random()*6);
- const moves=ludoLegalMoves(d,FBUID,dice),nextUid=partyNextTurn(d,FBUID);
- try{await fb.updateDoc(ref,{dice,updatedAt:Date.now()})}catch(e){return}
+function ludoRef(){return LUDO.local?null:window.__fb.doc(partyRoomsCol(),LUDO.roomId)}
+async function ludoApplyRoll(uid){
+ const d=LUDO.room,dice=1+Math.floor(Math.random()*6);
+ const moves=ludoLegalMoves(d,uid,dice),nextUid=partyNextTurn(d,uid);
+ // partyCommit re-invokes ludoBotTurn on a short delay whenever the
+ // turn still belongs to a bot after this commit -- which, right
+ // after a roll, it still does (nothing has changed the turn yet),
+ // so that alone carries a bot straight on to picking its move.
+ const ok=await partyCommit(LUDO,ludoRef(),{dice},ludoBotTurn);
+ if(!ok)return;
  if(!moves.length){
   // nothing playable with this roll -- show it briefly, then hand the turn over
-  setTimeout(async()=>{
-   try{await fb.updateDoc(ref,{dice:null,turnUid:nextUid,updatedAt:Date.now()})}catch(e){}
-  },900);
+  setTimeout(()=>{partyCommit(LUDO,ludoRef(),{dice:null,turnUid:nextUid},ludoBotTurn)},900);
  }
 }
-async function ludoMove(tokenIdx){
- if(!LUDO||!LUDO.room)return;
- const d=LUDO.room;if(d.status!=='active'||d.turnUid!==FBUID||!d.dice)return;
- const moves=ludoLegalMoves(d,FBUID,d.dice);if(!moves.includes(tokenIdx))return;
- const fb=window.__fb,ref=fb.doc(partyRoomsCol(),LUDO.roomId);
+async function ludoApplyMove(uid,tokenIdx){
+ const d=LUDO.room;
+ const moves=ludoLegalMoves(d,uid,d.dice);if(!moves.includes(tokenIdx))return;
  const tokens=clone(d.tokens||{});
- const mine=(tokens[FBUID]||[-1,-1,-1,-1]).slice();
+ const mine=(tokens[uid]||[-1,-1,-1,-1]).slice();
  const was=mine[tokenIdx],now=was===-1?0:was+d.dice;
- mine[tokenIdx]=now;tokens[FBUID]=mine;
+ mine[tokenIdx]=now;tokens[uid]=mine;
  let captured=false;
  if(now<=50){
-  const myGlobal=(ludoEntryIdx(d,FBUID)+now)%52;
+  const myGlobal=(ludoEntryIdx(d,uid)+now)%52;
   const safe=(LUDO_SLOTS[d.maxPlayers]||LUDO_SLOTS[2]).includes(myGlobal);
   if(!safe){
-   d.players.forEach(uid=>{
-    if(uid===FBUID)return;
-    const before=tokens[uid]||[-1,-1,-1,-1],theirEntry=ludoEntryIdx(d,uid);
+   d.players.forEach(other=>{
+    if(other===uid)return;
+    const before=tokens[other]||[-1,-1,-1,-1],theirEntry=ludoEntryIdx(d,other);
     const after=before.map(p=>p>=0&&p<=50&&(theirEntry+p)%52===myGlobal?-1:p);
-    if(JSON.stringify(after)!==JSON.stringify(before)){tokens[uid]=after;captured=true}
+    if(JSON.stringify(after)!==JSON.stringify(before)){tokens[other]=after;captured=true}
    });
   }
  }
  const won=mine.every(p=>p===56);
  const bonus=d.dice===6||captured||won;
- const patch={tokens,dice:null,updatedAt:Date.now()};
- if(won){patch.status='done';patch.winner=FBUID}
- else if(!bonus)patch.turnUid=partyNextTurn(d,FBUID);
- try{await fb.updateDoc(ref,patch)}catch(e){toast('Could not save that move.')}
+ const patch={tokens,dice:null};
+ if(won){patch.status='done';patch.winner=uid}
+ else if(!bonus)patch.turnUid=partyNextTurn(d,uid);
+ const ok=await partyCommit(LUDO,ludoRef(),patch,ludoBotTurn);
+ if(!ok)toast('Could not save that move.');
+}
+async function ludoRoll(){
+ if(!LUDO||!LUDO.room)return;
+ const d=LUDO.room,me=myUid(LUDO);if(d.status!=='active'||d.turnUid!==me||d.dice)return;
+ ludoApplyRoll(me);
+}
+async function ludoMove(tokenIdx){
+ if(!LUDO||!LUDO.room)return;
+ const d=LUDO.room,me=myUid(LUDO);if(d.status!=='active'||d.turnUid!==me||!d.dice)return;
+ ludoApplyMove(me,tokenIdx);
 }
 async function ludoResign(){
  if(!LUDO||!LUDO.room)return;
- const d=LUDO.room,fb=window.__fb,ref=fb.doc(partyRoomsCol(),LUDO.roomId);
- const resigned=Object.assign({},d.resigned||{});resigned[FBUID]=true;
+ const d=LUDO.room,me=myUid(LUDO),resigned=Object.assign({},d.resigned||{});resigned[me]=true;
  const remaining=d.players.filter(uid=>!resigned[uid]);
- const patch={resigned,updatedAt:Date.now()};
+ const patch={resigned};
  if(remaining.length<=1){patch.status='done';patch.winner=remaining[0]||null}
- else if(d.turnUid===FBUID){
-  const n=d.players.length,i=d.players.indexOf(FBUID);
+ else if(d.turnUid===me){
+  const n=d.players.length,i=d.players.indexOf(me);
   for(let k=1;k<=n;k++){const cand=d.players[(i+k)%n];if(!resigned[cand]){patch.turnUid=cand;break}}
   patch.dice=null;
  }
- try{await fb.updateDoc(ref,patch)}catch(e){}
+ await partyCommit(LUDO,ludoRef(),patch,ludoBotTurn);
+}
+// A simple, slightly fallible bot: prefer finishing a token, then a
+// capture, then getting a token out of the yard on a six, else just
+// advance whichever token has gone the furthest.
+function ludoBotPickMove(d,uid,dice,moves){
+ const entry=ludoEntryIdx(d,uid),toks=(d.tokens||{})[uid]||[-1,-1,-1,-1];
+ let best=moves[0],bestScore=-1;
+ moves.forEach(i=>{
+  const was=toks[i],now=was===-1?0:was+dice;
+  let score=now;
+  if(now===56)score+=1000;
+  if(was===-1)score+=50;
+  if(now<=50){
+   const myGlobal=(entry+now)%52;
+   const safe=(LUDO_SLOTS[d.maxPlayers]||LUDO_SLOTS[2]).includes(myGlobal);
+   if(!safe)d.players.forEach(other=>{
+    if(other===uid)return;
+    const theirEntry=ludoEntryIdx(d,other),theirToks=(d.tokens||{})[other]||[-1,-1,-1,-1];
+    if(theirToks.some(p=>p>=0&&p<=50&&(theirEntry+p)%52===myGlobal))score+=200;
+   });
+  }
+  if(score>bestScore){bestScore=score;best=i}
+ });
+ return best;
+}
+function ludoBotTurn(){
+ if(!LUDO||!LUDO.local||!LUDO.room)return;
+ const d=LUDO.room;
+ if(d.status!=='active'||typeof d.turnUid!=='string'||d.turnUid.indexOf('bot')!==0)return;
+ const uid=d.turnUid;
+ if(!d.dice){ludoApplyRoll(uid);return}
+ const moves=ludoLegalMoves(d,uid,d.dice);
+ if(!moves.length)return;
+ ludoApplyMove(uid,ludoBotPickMove(d,uid,d.dice,moves));
 }
 function ludoHtml(){
  if(!LUDO)return '';
  const d=LUDO.room;
  if(!d)return '<div class="card" id="games-ludo" style="margin-top:16px"><p class="mute sm">Connecting to the game\u2026</p></div>';
- const waiting=d.status==='waiting',resigned=d.resigned||{};
+ const me=myUid(LUDO),waiting=d.status==='waiting',resigned=d.resigned||{};
  const cellAt={};
  const put=(r,c,html)=>{const k=r+','+c;cellAt[k]=(cellAt[k]||'')+html};
  const dot=color=>'<div style="width:62%;height:62%;border-radius:50%;background:'+color+';border:2px solid rgba(0,0,0,.35);box-shadow:0 1px 2px rgba(0,0,0,.3)"></div>';
- const myTurn=d.status==='active'&&d.turnUid===FBUID&&!resigned[FBUID];
- const moves=myTurn&&d.dice?ludoLegalMoves(d,FBUID,d.dice):[];
+ const myTurn=d.status==='active'&&d.turnUid===me&&!resigned[me];
+ const moves=myTurn&&d.dice?ludoLegalMoves(d,me,d.dice):[];
  d.players.forEach((uid,i)=>{
   const entry=ludoEntryIdx(d,uid),home=ludoHomeCells(entry),color=LUDO_COLORS[i]||LUDO_COLORS[0];
   const toks=(d.tokens||{})[uid]||[-1,-1,-1,-1];
   toks.forEach((p,ti)=>{
    if(p<0||p>56)return;
    const [r,c]=p<=50?LUDO_PATH[(entry+p)%52]:home[p-51];
-   put(r,c,uid===FBUID?('<button type="button" data-a="ludo-tok" data-i="'+ti+'" style="all:unset;cursor:pointer;display:flex;align-items:center;justify-content:center;width:100%;height:100%">'+dot(color)+'</button>'):dot(color));
+   put(r,c,uid===me?('<button type="button" data-a="ludo-tok" data-i="'+ti+'" style="all:unset;cursor:pointer;display:flex;align-items:center;justify-content:center;width:100%;height:100%">'+dot(color)+'</button>'):dot(color));
   });
  });
  // Every colour's home column is tinted on the board whether or not
@@ -2046,7 +2181,7 @@ function ludoHtml(){
    const ni=LUDO_NEST.findIndex(([nr,nc])=>yr+nr===r&&yc+nc===c);
    if(ni>=0){
     const uid=d.players[yi],toks=uid?((d.tokens||{})[uid]||[-1,-1,-1,-1]):null;
-    const hasTok=!!(toks&&toks[ni]===-1),clickable=uid===FBUID&&hasTok&&moves.includes(ni);
+    const hasTok=!!(toks&&toks[ni]===-1),clickable=uid===me&&hasTok&&moves.includes(ni);
     inner='<div style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;background:rgba(255,255,255,.22);border-radius:50%;margin:6%">'
      +(hasTok?(clickable?('<button type="button" data-a="ludo-tok" data-i="'+ni+'" style="all:unset;cursor:pointer;width:100%;height:100%;display:flex;align-items:center;justify-content:center">'+dot(color)+'</button>'):dot(color)):'')
      +'</div>';
@@ -2071,21 +2206,21 @@ function ludoHtml(){
  }
  let status;
  if(waiting)status='Share your code below \u2014 waiting for more friends to join ('+d.players.length+' of '+d.maxPlayers+').';
- else if(d.status==='done')status=d.winner===FBUID?'You won this one.':(d.winner?'Someone else won this one.':'Game over.');
- else if(resigned[FBUID])status='You left this game.';
- else if(!myTurn)status='Waiting for the next player.';
+ else if(d.status==='done')status=d.winner===me?'You won this one.':(d.winner?'Someone else won this one.':'Game over.');
+ else if(resigned[me])status='You left this game.';
+ else if(!myTurn)status=LUDO.local?'The computer is thinking\u2026':'Waiting for the next player.';
  else if(!d.dice)status='Your roll.';
  else if(moves.length)status='Move a token \u2014 you rolled a '+d.dice+'. Tap a token on the board to move it.';
  else status='No move for a '+d.dice+' \u2014 passing the turn\u2026';
  return '<div class="card" id="games-ludo" style="margin-top:16px">'
-  +'<div class="ch" style="margin:0"><b class="l">Ludo</b><button type="button" class="lnk" data-a="ludo-exit">Leave</button></div>'
+  +'<div class="ch" style="margin:0"><b class="l">Ludo'+(LUDO.local?' \u2014 vs computer':'')+'</b><button type="button" class="lnk" data-a="ludo-exit">Leave</button></div>'
   +(waiting?'<div class="row" style="margin-top:8px;align-items:center;gap:8px"><code style="font-size:13px;background:var(--w08);padding:6px 10px;border-radius:8px">'+esc(LUDO.roomId)+'</code><button type="button" class="btn ghost" data-a="code-copy-room-ludo">Copy code</button></div>':'')
   +'<p class="mute sm" style="margin-top:8px">'+esc(status)+'</p>'
   +'<div style="display:grid;grid-template-columns:repeat(15,1fr);max-width:450px;margin:10px auto 0;border:2px solid rgba(0,0,0,.4);border-radius:8px;overflow:hidden;background:#15151a">'+grid+'</div>'
   +(myTurn&&d.status==='active'?('<div style="margin-top:12px;display:flex;gap:10px;align-items:center;justify-content:center">'
    +(d.dice?('<b style="font-size:22px">'+'\u2680\u2681\u2682\u2683\u2684\u2685'[d.dice-1]+'</b>'):'<button type="button" class="btn" data-a="ludo-roll">Roll the dice</button>')
    +'</div>'):'')
-  +(d.status==='active'&&!resigned[FBUID]?'<div style="margin-top:12px;text-align:center"><button type="button" class="btn ghost sm" data-a="ludo-resign">Resign</button></div>':'')
+  +(d.status==='active'&&!resigned[me]?'<div style="margin-top:12px;text-align:center"><button type="button" class="btn ghost sm" data-a="ludo-resign">Resign</button></div>':'')
   +'</div>';
 }
 /* ---------- Carrom ----------
@@ -2149,12 +2284,23 @@ function carromSimulate(pieces,striker,vx,vy){
 }
 let CARROM=null;
 function carromEntry(){
- if(!dbSignedIn()){toast('Sign in to play online with a friend.');return}
- openDlg('Carrom','<p class="mute sm">Start a new game and share the code with up to three friends, or join theirs.</p>'
-  +'<p class="mute sm" style="margin-top:12px">How many players?</p>'
-  +'<div class="pills" style="margin-top:6px">'+[2,3,4].map(n=>'<button type="button" class="pill" style="--c:var(--a1)" data-a="carrom-create-go" data-n="'+n+'">'+n+'</button>').join('')+'</div>'
-  +'<div class="row" style="gap:8px;margin-top:16px;align-items:flex-end"><label style="flex:1;margin:0">Join with a code<input name="jcode" id="carrom-jcode" autocomplete="off" placeholder="e.g. A7K3QZ" style="text-transform:uppercase"></label><button type="button" class="btn ghost" data-a="carrom-join-go">Join</button></div>'
+ openDlg('Carrom','<p class="mute sm">Play the computer right away, or start a room and share the code with up to three friends.</p>'
+  +'<p class="mute sm" style="margin-top:12px">Play the computer</p>'
+  +'<div class="pills" style="margin-top:6px">'+[2,3,4].map(n=>'<button type="button" class="pill" style="--c:var(--a1)" data-a="carrom-vsbot-go" data-n="'+n+'">'+n+' seats</button>').join('')+'</div>'
+  +(dbSignedIn()?('<p class="mute sm" style="margin-top:16px">Play friends online</p>'
+   +'<div class="pills" style="margin-top:6px">'+[2,3,4].map(n=>'<button type="button" class="pill" style="--c:var(--a1)" data-a="carrom-create-go" data-n="'+n+'">'+n+'</button>').join('')+'</div>'
+   +'<div class="row" style="gap:8px;margin-top:16px;align-items:flex-end"><label style="flex:1;margin:0">Join with a code<input name="jcode" id="carrom-jcode" autocomplete="off" placeholder="e.g. A7K3QZ" style="text-transform:uppercase"></label><button type="button" class="btn ghost" data-a="carrom-join-go">Join</button></div>')
+   :'<p class="dim sm" style="margin-top:14px">Sign in to play friends online with a room code.</p>')
   ,null,'',true);
+}
+function carromCreateBot(maxPlayers){
+ carromClose();
+ const players=['me'];for(let i=1;i<maxPlayers;i++)players.push('bot'+i);
+ CARROM={roomId:'BOT',local:true,unsub:null,strikerT:0.5,
+  room:{game:'carrom',creatorUid:'me',players,maxPlayers,status:'active',winner:null,
+   turnUid:'me',pieces:carromInitPieces(maxPlayers),scores:{},resigned:{},createdAt:Date.now(),updatedAt:Date.now()}};
+ gameTimerStart();location.hash='#games';scheduleRender();
+ setTimeout(()=>{const el=$('#games-carrom');if(el)el.scrollIntoView({behavior:'smooth',block:'start'})},30);
 }
 async function carromCreate(maxPlayers){
  if(!dbSignedIn()){toast('Sign in to play online with a friend.');return}
@@ -2203,24 +2349,22 @@ function carromOpen(code){
  setTimeout(()=>{const el=$('#games-carrom');if(el)el.scrollIntoView({behavior:'smooth',block:'start'})},30);
 }
 function carromClose(){if(CARROM&&CARROM.unsub)try{CARROM.unsub()}catch(e){}CARROM=null}
+function carromRef(){return CARROM.local?null:window.__fb.doc(partyRoomsCol(),CARROM.roomId)}
 async function carromResign(){
  if(!CARROM||!CARROM.room)return;
- const d=CARROM.room,fb=window.__fb,ref=fb.doc(partyRoomsCol(),CARROM.roomId);
- const resigned=Object.assign({},d.resigned||{});resigned[FBUID]=true;
+ const d=CARROM.room,me=myUid(CARROM),resigned=Object.assign({},d.resigned||{});resigned[me]=true;
  const remaining=d.players.filter(uid=>!resigned[uid]);
- const patch={resigned,updatedAt:Date.now()};
+ const patch={resigned};
  if(remaining.length<=1){patch.status='done';patch.winner=remaining[0]||null}
- else if(d.turnUid===FBUID){
-  const n=d.players.length,i=d.players.indexOf(FBUID);
+ else if(d.turnUid===me){
+  const n=d.players.length,i=d.players.indexOf(me);
   for(let k=1;k<=n;k++){const cand=d.players[(i+k)%n];if(!resigned[cand]){patch.turnUid=cand;break}}
  }
- try{await fb.updateDoc(ref,patch)}catch(e){}
+ await partyCommit(CARROM,carromRef(),patch,carromBotTurn);
 }
-async function carromShoot(angle,power){
- if(!CARROM||!CARROM.room)return;
- const d=CARROM.room;if(d.status!=='active'||d.turnUid!==FBUID)return;
- const myIdx=d.players.indexOf(FBUID),side=CARROM_SIDES[myIdx]||'b';
- const strikerStart=carromStrikerPoint(side,CARROM.strikerT!=null?CARROM.strikerT:0.5);
+async function carromApplyShot(uid,angle,power){
+ const d=CARROM.room,myIdx=d.players.indexOf(uid),side=CARROM_SIDES[myIdx]||'b';
+ const strikerStart=carromStrikerPoint(side,uid===myUid(CARROM)&&CARROM.strikerT!=null?CARROM.strikerT:0.5);
  const vx=Math.cos(angle)*power,vy=Math.sin(angle)*power;
  const {bodies,pocketed}=carromSimulate(d.pieces||[],strikerStart,vx,vy);
  const strikerFoul=pocketed.includes('s');
@@ -2233,13 +2377,40 @@ async function carromShoot(angle,power){
  });
  const pieces=(d.pieces||[]).map(p=>{const b=bodies.find(bb=>bb.id===p.id);return b?{id:p.id,color:p.color,x:b.x,y:b.y,alive:b.alive}:p});
  const scores=clone(d.scores||{});
- if(!strikerFoul)scores[FBUID]=(scores[FBUID]||0)+gained+(queenGained?3:0);
+ if(!strikerFoul)scores[uid]=(scores[uid]||0)+gained+(queenGained?3:0);
  const myColorLeft=pieces.some(p=>p.color===myIdx&&p.alive);
- const patch={pieces,scores,updatedAt:Date.now()};
- if(!myColorLeft){patch.status='done';patch.winner=FBUID}
- else if(strikerFoul||(!gained&&!queenGained))patch.turnUid=partyNextTurn(d,FBUID);
- const fb=window.__fb,ref=fb.doc(partyRoomsCol(),CARROM.roomId);
- try{await fb.updateDoc(ref,patch)}catch(e){toast('Could not save that shot.')}
+ const patch={pieces,scores};
+ if(!myColorLeft){patch.status='done';patch.winner=uid}
+ else if(strikerFoul||(!gained&&!queenGained))patch.turnUid=partyNextTurn(d,uid);
+ const ok=await partyCommit(CARROM,carromRef(),patch,carromBotTurn);
+ if(!ok)toast('Could not save that shot.');
+}
+async function carromShoot(angle,power){
+ if(!CARROM||!CARROM.room)return;
+ const d=CARROM.room,me=myUid(CARROM);if(d.status!=='active'||d.turnUid!==me)return;
+ carromApplyShot(me,angle,power);
+}
+// A beatable bot: it aims at its nearest own piece (or the queen, once
+// its own colour is cleared), with some deliberate wobble in both the
+// angle and the power so it misses and mishits like a real player.
+function carromBotPickShot(d,uid){
+ const myIdx=d.players.indexOf(uid),side=CARROM_SIDES[myIdx]||'b';
+ const sp=carromStrikerPoint(side,0.5);
+ const pieces=d.pieces||[];
+ const mine=pieces.filter(p=>p.alive&&p.color===myIdx);
+ const target=(mine.length?mine:pieces.filter(p=>p.alive&&p.id==='q')).sort((a,b)=>Math.hypot(a.x-sp.x,a.y-sp.y)-Math.hypot(b.x-sp.x,b.y-sp.y))[0]||pieces.find(p=>p.alive);
+ if(!target)return null;
+ const angle=Math.atan2(target.y-sp.y,target.x-sp.x)+(Math.random()-0.5)*0.4;
+ const power=2.4+Math.random()*1.6;
+ return {angle,power};
+}
+function carromBotTurn(){
+ if(!CARROM||!CARROM.local||!CARROM.room)return;
+ const d=CARROM.room;
+ if(d.status!=='active'||typeof d.turnUid!=='string'||d.turnUid.indexOf('bot')!==0)return;
+ const uid=d.turnUid,shot=carromBotPickShot(d,uid);
+ if(!shot){carromApplyShot(uid,0,0);return}
+ carromApplyShot(uid,shot.angle,shot.power);
 }
 function carromDraw(ctx,pieces,strikerXY){
  const W=ctx.canvas.width,H=ctx.canvas.height,S=v=>v/100*W;
@@ -2267,8 +2438,8 @@ function carromDraw(ctx,pieces,strikerXY){
 function carromMount(){
  if(!CARROM||!CARROM.room)return;
  const cv=$('#carrom-cv');if(!cv)return;
- const d=CARROM.room,myIdx=d.players.indexOf(FBUID),side=CARROM_SIDES[myIdx]||'b';
- const myTurn=d.status==='active'&&d.turnUid===FBUID&&!(d.resigned||{})[FBUID];
+ const d=CARROM.room,me=myUid(CARROM),myIdx=d.players.indexOf(me),side=CARROM_SIDES[myIdx]||'b';
+ const myTurn=d.status==='active'&&d.turnUid===me&&!(d.resigned||{})[me];
  const strikerPt=()=>carromStrikerPoint(side,CARROM.strikerT!=null?CARROM.strikerT:0.5);
  // The striker belongs to whoever's turn it is, not just to "me" --
  // show it resting on the current shooter's own edge at all times
@@ -2310,22 +2481,22 @@ function carromHtml(){
  if(!CARROM)return '';
  const d=CARROM.room;
  if(!d)return '<div class="card" id="games-carrom" style="margin-top:16px"><p class="mute sm">Connecting to the game\u2026</p></div>';
- const waiting=d.status==='waiting',resigned=d.resigned||{};
- const myTurn=d.status==='active'&&d.turnUid===FBUID&&!resigned[FBUID],scores=d.scores||{};
+ const me=myUid(CARROM),waiting=d.status==='waiting',resigned=d.resigned||{};
+ const myTurn=d.status==='active'&&d.turnUid===me&&!resigned[me],scores=d.scores||{};
  let status;
  if(waiting)status='Share your code below \u2014 waiting for more friends to join ('+d.players.length+' of '+d.maxPlayers+').';
- else if(d.status==='done')status=d.winner===FBUID?'You won this one.':(d.winner?'Someone else won this one.':'Game over.');
- else if(resigned[FBUID])status='You left this game.';
+ else if(d.status==='done')status=d.winner===me?'You won this one.':(d.winner?'Someone else won this one.':'Game over.');
+ else if(resigned[me])status='You left this game.';
  else if(myTurn)status='Your shot \u2014 drag back from the striker to aim, then release.';
- else status='Waiting for the next shot.';
- const scoreRows=d.players.map((uid,i)=>'<span class="sm">'+(uid===FBUID?'You':'Player '+(i+1))+': <b>'+(scores[uid]||0)+'</b></span>').join('');
+ else status=CARROM.local?'The computer is lining up its shot\u2026':'Waiting for the next shot.';
+ const scoreRows=d.players.map((uid,i)=>'<span class="sm">'+(uid===me?'You':(CARROM.local?'Computer '+i:'Player '+(i+1)))+': <b>'+(scores[uid]||0)+'</b></span>').join('');
  return '<div class="card" id="games-carrom" style="margin-top:16px">'
-  +'<div class="ch" style="margin:0"><b class="l">Carrom</b><button type="button" class="lnk" data-a="carrom-exit">Leave</button></div>'
+  +'<div class="ch" style="margin:0"><b class="l">Carrom'+(CARROM.local?' \u2014 vs computer':'')+'</b><button type="button" class="lnk" data-a="carrom-exit">Leave</button></div>'
   +(waiting?'<div class="row" style="margin-top:8px;align-items:center;gap:8px"><code style="font-size:13px;background:var(--w08);padding:6px 10px;border-radius:8px">'+esc(CARROM.roomId)+'</code><button type="button" class="btn ghost" data-a="code-copy-room-carrom">Copy code</button></div>':'')
   +'<p class="mute sm" style="margin-top:8px">'+esc(status)+'</p>'
   +'<div class="row" style="justify-content:center;gap:14px;margin:6px 0;flex-wrap:wrap">'+scoreRows+'</div>'
   +'<canvas id="carrom-cv" width="360" height="360" style="width:100%;max-width:360px;display:block;margin:0 auto;border-radius:8px;touch-action:none"></canvas>'
-  +(d.status==='active'&&!resigned[FBUID]?'<div style="margin-top:12px;text-align:center"><button type="button" class="btn ghost sm" data-a="carrom-resign">Resign</button></div>':'')
+  +(d.status==='active'&&!resigned[me]?'<div style="margin-top:12px;text-align:center"><button type="button" class="btn ghost sm" data-a="carrom-resign">Resign</button></div>':'')
   +'</div>';
 }
 function gameTile(g,icon,title,desc,ready){
@@ -2350,9 +2521,9 @@ function rGames(){
  }
  html+='<div style="display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));margin-top:16px">'
   +gameTile('quiz','star','Islamic Quiz','A quick quiz on the Quran, prophets and the pillars.',true)
-  +gameTile('chess','knight','Chess','Play a friend online with a room code.',true)
-  +gameTile('ludo','dice','Ludo','Play 2-4 friends online with a room code.',true)
-  +gameTile('carrom','target','Carrom','Play 2-4 friends online with a room code.',true)
+  +gameTile('chess','knight','Chess','Play the computer right now, or a friend with a room code.',true)
+  +gameTile('ludo','dice','Ludo','Play the computer right now, or 2-4 friends with a room code.',true)
+  +gameTile('carrom','target','Carrom','Play the computer right now, or 2-4 friends with a room code.',true)
   +'</div>';
  $('#v-games').innerHTML=html+quizHtml()+chessHtml()+ludoHtml()+carromHtml()+chatHtml();
  carromMount();
@@ -2741,13 +2912,15 @@ const A={
  'game-open':b=>{if(b.dataset.g==='quiz')startQuiz();if(b.dataset.g==='chess')chessEntry();if(b.dataset.g==='ludo')ludoEntry();if(b.dataset.g==='carrom')carromEntry()},
  'chess-create-go':()=>{DLG.close();chessCreate()},
  'chess-join-go':()=>{const el=$('#chess-jcode'),code=el?el.value:'';DLG.close();chessJoin(code)},
- 'chess-sq':b=>{if(!CHESS||!CHESS.room)return;const d=CHESS.room;if(d.status!=='active'||d.turnUid!==FBUID)return;
-  const mySide=d.creatorUid===FBUID?'w':'b',sq=b.dataset.sq;
+ 'chess-vsbot':()=>{DLG.close();chessCreateBot()},
+ 'chess-sq':b=>{if(!CHESS||!CHESS.room)return;const d=CHESS.room,me=myUid(CHESS);if(d.status!=='active'||d.turnUid!==me)return;
+  const mySide=d.creatorUid===me?'w':'b',sq=b.dataset.sq;
   if(!CHESS.selected){const piece=CHESS.chess.get(sq);if(piece&&piece.color===mySide){CHESS.selected=sq;scheduleRender()}return}
   if(CHESS.selected===sq){CHESS.selected=null;scheduleRender();return}
   const from=CHESS.selected;CHESS.selected=null;chessMove(from,sq)},
  'code-copy-room':()=>{if(!CHESS)return;(navigator.clipboard&&navigator.clipboard.writeText?navigator.clipboard.writeText(CHESS.roomId):Promise.reject()).then(()=>toast('Code copied.')).catch(()=>toast('Could not copy \u2014 select and copy it by hand.'))},
  'ludo-create-go':b=>{DLG.close();ludoCreate(+b.dataset.n)},
+ 'ludo-vsbot-go':b=>{DLG.close();ludoCreateBot(+b.dataset.n)},
  'ludo-join-go':()=>{const el=$('#ludo-jcode'),code=el?el.value:'';DLG.close();ludoJoin(code)},
  'ludo-roll':()=>ludoRoll(),
  'ludo-tok':b=>ludoMove(+b.dataset.i),
@@ -2755,6 +2928,7 @@ const A={
  'ludo-exit':()=>{ludoClose();scheduleRender()},
  'code-copy-room-ludo':()=>{if(!LUDO)return;(navigator.clipboard&&navigator.clipboard.writeText?navigator.clipboard.writeText(LUDO.roomId):Promise.reject()).then(()=>toast('Code copied.')).catch(()=>toast('Could not copy \u2014 select and copy it by hand.'))},
  'carrom-create-go':b=>{DLG.close();carromCreate(+b.dataset.n)},
+ 'carrom-vsbot-go':b=>{DLG.close();carromCreateBot(+b.dataset.n)},
  'carrom-join-go':()=>{const el=$('#carrom-jcode'),code=el?el.value:'';DLG.close();carromJoin(code)},
  'carrom-resign':()=>carromResign(),
  'carrom-exit':()=>{carromClose();scheduleRender()},
