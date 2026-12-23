@@ -2715,7 +2715,7 @@ function makeKeySample(){const f=(input,opts)=>keyCall(input,opts);f.json=async(
 // The Worker holds one shared AI key as a server-side secret and answers with plain text
 // only, so no visitor's browser ever sees the real key -- this is what makes it safe to
 // share, unlike putting a key in this file or in the GitHub repo.
-const AI_PROXY_URL='';
+const AI_PROXY_URL='https://niyyah-ai-proxy.abdullahasimnaawaz.workers.dev';
 async function proxyCall(input,opts){const turns=toTurns(input),signal=opts&&opts.signal;let r,j;
  try{const fp=await fpHash().catch(()=>'');r=await fetch(AI_PROXY_URL,{method:'POST',signal,headers:{'content-type':'application/json'},body:JSON.stringify({turns,fp})});j=await r.json().catch(()=>({}))}
  catch(e){if(e&&e.name==='AbortError')throw {code:'cancelled',message:'stopped'};throw keyErr('Could not reach the free AI service. Check your internet.')}
