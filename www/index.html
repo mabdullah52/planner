@@ -143,7 +143,7 @@ body::before{content:"";position:fixed;inset:-25%;z-index:-1;pointer-events:none
 .ob .cbx input{width:20px;height:20px;accent-color:var(--a1)}
 .db .sw{margin-bottom:6px}
 .brand{white-space:nowrap}
-@media(max-width:480px){.sync{font-size:0;gap:0}}
+@media(max-width:480px){.sync{font-size:0;gap:0}.chip{max-width:120px}.chip-label{max-width:72px}}
 .db .sw{grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}.db .swb{padding:6px;font-size:12px;gap:6px}.db .swb i{height:28px;border-radius:8px}
 #lock{z-index:75}
 #lic-chip{min-height:36px;padding:4px 12px;font-size:13px;font-weight:700;color:var(--a2);border-color:color-mix(in srgb,var(--a1) 45%,var(--line))}
@@ -152,7 +152,7 @@ body::before{content:"";position:fixed;inset:-25%;z-index:-1;pointer-events:none
 </head>
 <body>
 <style>
-.top{position:sticky;top:0;z-index:30;display:flex;align-items:center;gap:10px;padding:10px max(16px,3vw);background:var(--hdr1);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+.top{position:sticky;top:0;z-index:30;display:flex;flex-wrap:wrap;align-items:center;gap:10px;row-gap:6px;padding:10px max(16px,3vw);background:var(--hdr1);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
 .brand{display:flex;align-items:center;gap:10px;font-weight:800;letter-spacing:-.01em;margin-right:auto;font-size:17px}
 .logo{width:32px;height:32px;border-radius:11px;display:grid;place-items:center;background:linear-gradient(135deg,var(--acc),var(--pink));color:#111}
 .sync{font-size:13px;color:var(--mute);display:flex;align-items:center;gap:6px;white-space:nowrap}
@@ -233,7 +233,8 @@ main{padding:18px max(16px,3vw) 120px;max-width:1240px;width:100%;margin:0 auto}
 .cmp-row input{flex:1;min-height:44px;background:transparent;border:0;padding:6px 10px;font-size:16px;outline:none}
 .send{width:44px;height:44px;flex:none;border-radius:12px;border:0;background:var(--acc);color:#111;display:grid;place-items:center}
 .chips{display:flex;flex-wrap:wrap;gap:8px}
-.chip{display:inline-flex;align-items:center;min-height:44px;border:1px solid var(--line);background:var(--card);border-radius:999px;padding:6px 14px;font-size:14px;color:var(--mute)}
+.chip{display:inline-flex;align-items:center;min-height:44px;max-width:180px;border:1px solid var(--line);background:var(--card);border-radius:999px;padding:6px 14px;font-size:14px;color:var(--mute);white-space:nowrap;overflow:hidden}
+.chip-label{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:inline-block;max-width:120px;vertical-align:-5px}
 .chip:hover{color:var(--ink)}
 .live{font-size:14px;color:var(--mute);font-style:italic;min-height:0}
 .think{display:flex;align-items:center;gap:10px;color:var(--mute)}
@@ -3239,7 +3240,7 @@ function licState(){if(!saleOn())return 'off';
 function rAcctChip(){const chip=$('#acct-chip');if(!chip)return;
  if(!dbSignedIn()){chip.hidden=true;return}
  const name=FBNAME||FBEMAIL||'Signed in',initial=esc((FBNAME||FBEMAIL||'?').trim()[0]||'?').toUpperCase();
- chip.innerHTML=(FBPHOTO?'<img src="'+esc(FBPHOTO)+'" alt="" style="width:20px;height:20px;border-radius:50%;vertical-align:-5px;margin-right:6px">':'<span style="display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;background:var(--acc,#2563eb);color:#fff;font-size:11px;vertical-align:-5px;margin-right:6px">'+initial+'</span>')+esc(name);
+ chip.innerHTML=(FBPHOTO?'<img src="'+esc(FBPHOTO)+'" alt="" style="width:20px;height:20px;border-radius:50%;vertical-align:-5px;margin-right:6px">':'<span style="display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;background:var(--acc,#2563eb);color:#fff;font-size:11px;vertical-align:-5px;margin-right:6px">'+initial+'</span>')+'<span class="chip-label">'+esc(name)+'</span>';
  chip.hidden=false}
 function rLic(){const st=licState(),chip=$('#lic-chip'),lk=$('#lock');
  rAcctChip();
