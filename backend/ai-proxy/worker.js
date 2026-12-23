@@ -28,6 +28,12 @@
 const ALLOWED_ORIGINS = new Set([
   'https://mabdullah52.github.io',
   'http://localhost:8080',
+  // The Android app (Capacitor) serves its bundled www/ files from a virtual
+  // origin, not from mabdullah52.github.io -- without these, every request
+  // from the installed app fails CORS and looks to the app like "could not
+  // reach the free AI service", even though the Worker itself is fine.
+  'https://localhost',
+  'capacitor://localhost',
 ]);
 
 const PER_DEVICE_DAILY_CAP = 20;
