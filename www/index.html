@@ -690,7 +690,9 @@ const SKILLS_GENERIC=SKILLS_LEGACY.map(s=>{
  if(s.id==='b5')return Object.assign({},s,{why:'Thorfinn spent half his story driven by rage, and the stronger half learning to put it down. Whoever stays calm keeps their options. Whoever reacts loses them.'});
  if(s.id==='c7')return Object.assign({},s,{why:'Knowing how to cook, fix small things and stay useful in an emergency makes you welcome anywhere, at home or on your own abroad.'});
  return s});
-const SKILLS=()=>ST().legacySkills?SKILLS_LEGACY:SKILLS_GENERIC;
+const DEV_EMAIL='abdullahasimnaawaz@gmail.com';
+const isDevAcct=()=>!!(FBEMAIL&&FBEMAIL.toLowerCase()===DEV_EMAIL);
+const SKILLS=()=>isDevAcct()?SKILLS_LEGACY:SKILLS_GENERIC;
 const SKB=()=>Object.fromEntries(SKILLS().map(s=>[s.id,s]));
 const MUST=[["m1","Cook five simple dishes on your own"],["m2","Iron a shirt and trousers properly"],["m3","Tie a tie, two different knots"],["m4","Sew a button back on"],["m5","Change a tyre, or at least know every step"],["m6","Check a car or bike's oil and tyre pressure"],["m7","Basic first aid: burns, cuts, choking"],["m8","Learn CPR, on a short course if you can"],["m9","Swim 25 metres"],["m10","Drive confidently and get your licence"],["m11","Save Rescue 1122 and Police 15 in your phone"],["m12","Write a formal email that gets a reply"],["m13","Read an offer letter or contract fully before signing"],["m14","Check your bank account every month"],["m15","Keep a monthly budget for one whole month"],["m16","Bargain for a fair price in a bazaar"],["m17","Give a five-minute talk without notes"],["m18","Fix a small household thing safely"],["m19","Travel alone to a new city and find your way"],["m20","Host a small get-together for friends or family"],["m21","Handle your own documents: passport, CNIC, visa forms"]];
 const HADITH=[
@@ -1170,7 +1172,7 @@ function setP(o,p,v){let a=o;for(let i=0;i<p.length-1;i++){if(a[p[i]]==null||typ
 function setDay(k,p,v){const cur=clone(strip(day(k)));const prev=getP(cur,p);setP(cur,p,v);put('days',k,cur);return {c:'days',id:k,p,prev:prev===undefined?undefined:clone({v:prev}).v}}
 function setDoc(c,id,data){const prev=S[c][id]?strip(S[c][id]):null;put(c,id,data);return {c,id,prev}}
 function undoRec(r){if(r.p){const cur=clone(strip(S[r.c][r.id]||{}));setP(cur,r.p,r.prev);put(r.c,r.id,cur)}else put(r.c,r.id,r.prev)}
-const DEF={waterGoal:8,prayers:{},jamaat:{},alarm:{on:false,jamaat:true,p:{fajr:1,zuhr:1,asr:1,maghrib:1,isha:1}},examStart:'',mainExamEnd:'',lastExam:'',ladder:[],bedFinal:'23:00',wakeFinal:'06:00',about:'',skillsStart:'',gender:'',askedV2:false,coachAsked:false,legacySkills:true};
+const DEF={waterGoal:8,prayers:{},jamaat:{},alarm:{on:false,jamaat:true,p:{fajr:1,zuhr:1,asr:1,maghrib:1,isha:1}},examStart:'',mainExamEnd:'',lastExam:'',ladder:[],bedFinal:'23:00',wakeFinal:'06:00',about:'',skillsStart:'',gender:'',askedV2:false,coachAsked:false};
 const ST=()=>Object.assign({},DEF,S.planner.settings?strip(S.planner.settings):{});
 
 /* ---------- GitHub Gist sync (only when not inside Claude) ---------- */
@@ -3177,7 +3179,7 @@ function obFinish(){obRead();const O=ONB,k=todayK(),W=tm(O.wake)??390,B=adj(tm(O
  const E={label:'Exam season',blocks:mk()};if(O.gym==='morning')E.gym={after:15,mins:Math.min(gm,45)};
  O.deen=!!O.deen;const pr={};if(O.deen)PRAY.forEach(([p])=>{if(isT(O.pr[p]))pr[p]=normT(O.pr[p])});
  const nm=str(O.name,40),kd={study:'a student',work:'working',both:'studying and working'}[O.kind]||'';
- const st={name:nm,kind:O.kind,gender:['male','female'].includes(O.gender)?O.gender:'',askedV2:true,theme:O.theme,deen:!!O.deen,waterGoal:8,prayers:pr,fajrAuto:!!(O.deen&&O.lat!==''),examStart:'',mainExamEnd:'',lastExam:'',ladder:[],bedFinal:normT(O.bed),wakeFinal:normT(O.wake),skillsStart:k,quranGoal:2,quranGoalExam:2,legacySkills:false,
+ const st={name:nm,kind:O.kind,gender:['male','female'].includes(O.gender)?O.gender:'',askedV2:true,theme:O.theme,deen:!!O.deen,waterGoal:8,prayers:pr,fajrAuto:!!(O.deen&&O.lat!==''),examStart:'',mainExamEnd:'',lastExam:'',ladder:[],bedFinal:normT(O.bed),wakeFinal:normT(O.wake),skillsStart:k,quranGoal:2,quranGoalExam:2,
   about:(nm?nm+' is ':'The user is ')+kd+'. Wants to wake at '+fTs(O.wake)+' and be asleep by '+fTs(O.bed)+(O.gym!=='none'?', and train in the '+O.gym+' for '+gm+' minutes':'')+'. Prefers small, realistic steps.'+(str(O.about,600)?' In their own words: '+str(O.about,600):'')};
  if(O.lat!==''){st.lat=+O.lat;st.lng=+O.lng}if(O.gym!=='none')st.split=splitFromPre(O.split);
  const r=[setDoc('planner','routine',{exam:E,after:R}),setDoc('planner','settings',st)];
