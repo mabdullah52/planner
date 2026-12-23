@@ -2256,7 +2256,7 @@ function carromInitPieces(maxPlayers){
 function carromSimulate(pieces,striker,vx,vy){
  const bodies=pieces.filter(p=>p.alive).map(p=>({id:p.id,color:p.color,x:p.x,y:p.y,vx:0,vy:0,r:CARROM_R,alive:true}))
   .concat([{id:'s',color:'s',x:striker.x,y:striker.y,vx,vy,r:CARROM_SR,alive:true}]);
- const pocketed=[],friction=0.985,minV=0.02,maxSteps=4000;
+ const pocketed=[],frames=[],friction=0.985,minV=0.02,maxSteps=4000;
  for(let step=0;step<maxSteps;step++){
   let moving=false;
   bodies.forEach(b=>{
@@ -2279,9 +2279,42 @@ function carromSimulate(pieces,striker,vx,vy){
     if(rel<0){a.vx+=rel*nx;a.vy+=rel*ny;c.vx-=rel*nx;c.vy-=rel*ny}
    }
   }
+  // One snapshot per physics step, kept only in memory for the replay
+  // below -- never sent to Firestore, which still only ever gets the
+  // final settled positions it got before.
+  frames.push(bodies.map(b=>({id:b.id,color:b.color,x:b.x,y:b.y,alive:b.alive})));
   if(!moving&&step>5)break;
  }
- return {bodies,pocketed};
+ return {bodies,pocketed,frames};
+}
+// Separates the striker (body id 's') back out from the rest so a frame
+// recorded during the simulation can reuse the ordinary carromDraw().
+function carromDrawFrame(ctx,frame){
+ const striker=frame.find(b=>b.id==='s');
+ carromDraw(ctx,frame.filter(b=>b.id!=='s'),striker&&striker.alive?{x:striker.x,y:striker.y}:null);
+}
+// Replays the recorded frames on the mounted canvas before the shot's
+// result gets committed, so a shot's whole flight -- the striker
+// travelling, bouncing off the rails, knocking pieces toward the
+// pockets -- is something the player actually sees, not something that
+// has already happened by the time the board updates. Long shots are
+// sped up (by skipping frames, never by cutting the shot short) so a
+// replay never runs past about four seconds no matter how many physics
+// steps it took to settle.
+function carromPlayShot(frames){
+ return new Promise(resolve=>{
+  if(!frames||!frames.length){resolve();return}
+  const cv=$('#carrom-cv');if(!cv){resolve();return}
+  const ctx=cv.getContext('2d'),every=Math.max(1,Math.ceil(frames.length/240));
+  let i=0;
+  const tick=()=>{
+   carromDrawFrame(ctx,frames[Math.min(i,frames.length-1)]);
+   i+=every;
+   if(i<frames.length)requestAnimationFrame(tick);
+   else resolve();
+  };
+  requestAnimationFrame(tick);
+ });
 }
 let CARROM=null;
 function carromEntry(){
@@ -2367,7 +2400,8 @@ async function carromApplyShot(uid,angle,power){
  const d=CARROM.room,myIdx=d.players.indexOf(uid),side=CARROM_SIDES[myIdx]||'b';
  const strikerStart=carromStrikerPoint(side,uid===myUid(CARROM)&&CARROM.strikerT!=null?CARROM.strikerT:0.5);
  const vx=Math.cos(angle)*power,vy=Math.sin(angle)*power;
- const {bodies,pocketed}=carromSimulate(d.pieces||[],strikerStart,vx,vy);
+ const {bodies,pocketed,frames}=carromSimulate(d.pieces||[],strikerStart,vx,vy);
+ await carromPlayShot(frames);
  const strikerFoul=pocketed.includes('s');
  let gained=0,queenGained=false;
  pocketed.forEach(id=>{
