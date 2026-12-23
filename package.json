@@ -3,7 +3,8 @@
  "version": "1.0.0",
  "private": true,
  "scripts": {
-  "build": "echo web files are in www"
+  "build": "echo web files are in www",
+  "test": "node --test tests/*.test.mjs"
  },
  "dependencies": {
   "@capacitor/android": "9.2.0",
