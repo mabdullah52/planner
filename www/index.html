@@ -235,6 +235,8 @@ main{padding:18px max(16px,3vw) 120px;max-width:1240px;width:100%;margin:0 auto}
 .chips{display:flex;flex-wrap:wrap;gap:8px}
 .chip{display:inline-flex;align-items:center;min-height:44px;max-width:180px;border:1px solid var(--line);background:var(--card);border-radius:999px;padding:6px 14px;font-size:14px;color:var(--mute);white-space:nowrap;overflow:hidden}
 .chip-label{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:inline-block;max-width:120px;vertical-align:-5px}
+.ludoRoll{display:inline-block;animation:ludoSpin .5s steps(6) infinite}
+@keyframes ludoSpin{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}
 .chip:hover{color:var(--ink)}
 .live{font-size:14px;color:var(--mute);font-style:italic;min-height:0}
 .think{display:flex;align-items:center;gap:10px;color:var(--mute)}
@@ -1967,6 +1969,22 @@ function ludoHomeCells(entry){
  return cells;
 }
 let LUDO=null;
+function pause(ms){return new Promise(r=>setTimeout(r,ms))}
+// Transient, render-only state for the roll and move animations below --
+// neither is ever written to Firestore, so a friend watching a synced
+// game still just sees the board update the moment a turn settles, same
+// as before; these only change what gets drawn on the acting player's
+// own device while that turn is being carried out.
+let LUDO_ROLLING=null,LUDO_MOVING=null;
+async function ludoRollAnim(){
+ for(let i=0;i<7;i++){LUDO_ROLLING={face:1+Math.floor(Math.random()*6)};scheduleRender();await pause(70+i*14)}
+ LUDO_ROLLING=null;
+}
+function ludoHopSeq(was,dice){return was===-1?[0]:Array.from({length:dice},(_,i)=>was+1+i)}
+async function ludoMoveAnim(uid,tokenIdx,was,dice){
+ for(const pos of ludoHopSeq(was,dice)){LUDO_MOVING={uid,tokenIdx,pos};scheduleRender();await pause(160)}
+ LUDO_MOVING=null;
+}
 function ludoEntry(){
  openDlg('Ludo','<p class="mute sm">Play the computer right away \u2014 pick how many seats, the rest are filled by bots \u2014 or start a room and share the code with friends.</p>'
   +'<p class="mute sm" style="margin-top:12px">Play the computer</p>'
@@ -2049,6 +2067,7 @@ function ludoLegalMoves(d,uid,dice){
 function ludoRef(){return LUDO.local?null:window.__fb.doc(partyRoomsCol(),LUDO.roomId)}
 async function ludoApplyRoll(uid){
  const d=LUDO.room,dice=1+Math.floor(Math.random()*6);
+ await ludoRollAnim();
  const moves=ludoLegalMoves(d,uid,dice),nextUid=partyNextTurn(d,uid);
  // partyCommit re-invokes ludoBotTurn on a short delay whenever the
  // turn still belongs to a bot after this commit -- which, right
@@ -2064,6 +2083,8 @@ async function ludoApplyRoll(uid){
 async function ludoApplyMove(uid,tokenIdx){
  const d=LUDO.room;
  const moves=ludoLegalMoves(d,uid,d.dice);if(!moves.includes(tokenIdx))return;
+ const was0=((d.tokens||{})[uid]||[-1,-1,-1,-1])[tokenIdx];
+ await ludoMoveAnim(uid,tokenIdx,was0,d.dice);
  const tokens=clone(d.tokens||{});
  const mine=(tokens[uid]||[-1,-1,-1,-1]).slice();
  const was=mine[tokenIdx],now=was===-1?0:was+d.dice;
@@ -2160,8 +2181,11 @@ function ludoHtml(){
   const entry=ludoEntryIdx(d,uid),home=ludoHomeCells(entry),color=LUDO_COLORS[i]||LUDO_COLORS[0];
   const toks=(d.tokens||{})[uid]||[-1,-1,-1,-1];
   toks.forEach((p,ti)=>{
-   if(p<0||p>56)return;
-   const [r,c]=p<=50?LUDO_PATH[(entry+p)%52]:home[p-51];
+   // While this exact token is mid-hop (see ludoMoveAnim), draw it at its
+   // animated spot instead of its real, not-yet-committed one.
+   const mv=(LUDO_MOVING&&LUDO_MOVING.uid===uid&&LUDO_MOVING.tokenIdx===ti)?LUDO_MOVING.pos:p;
+   if(mv<0||mv>56)return;
+   const [r,c]=mv<=50?LUDO_PATH[(entry+mv)%52]:home[mv-51];
    put(r,c,uid===me?('<button type="button" data-a="ludo-tok" data-i="'+ti+'" style="all:unset;cursor:pointer;display:flex;align-items:center;justify-content:center;width:100%;height:100%">'+dot(color)+'</button>'):dot(color));
   });
  });
@@ -2182,7 +2206,8 @@ function ludoHtml(){
    const ni=LUDO_NEST.findIndex(([nr,nc])=>yr+nr===r&&yc+nc===c);
    if(ni>=0){
     const uid=d.players[yi],toks=uid?((d.tokens||{})[uid]||[-1,-1,-1,-1]):null;
-    const hasTok=!!(toks&&toks[ni]===-1),clickable=uid===me&&hasTok&&moves.includes(ni);
+    const leaving=LUDO_MOVING&&LUDO_MOVING.uid===uid&&LUDO_MOVING.tokenIdx===ni;
+    const hasTok=!!(toks&&toks[ni]===-1)&&!leaving,clickable=uid===me&&hasTok&&moves.includes(ni);
     inner='<div style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;background:rgba(255,255,255,.22);border-radius:50%;margin:6%">'
      +(hasTok?(clickable?('<button type="button" data-a="ludo-tok" data-i="'+ni+'" style="all:unset;cursor:pointer;width:100%;height:100%;display:flex;align-items:center;justify-content:center">'+dot(color)+'</button>'):dot(color)):'')
      +'</div>';
@@ -2209,6 +2234,7 @@ function ludoHtml(){
  if(waiting)status='Share your code below \u2014 waiting for more friends to join ('+d.players.length+' of '+d.maxPlayers+').';
  else if(d.status==='done')status=d.winner===me?'You won this one.':(d.winner?'Someone else won this one.':'Game over.');
  else if(resigned[me])status='You left this game.';
+ else if(LUDO_ROLLING)status=(myTurn?'Rolling\u2026':(LUDO.local?'The computer is rolling\u2026':'Rolling\u2026'));
  else if(!myTurn)status=LUDO.local?'The computer is thinking\u2026':'Waiting for the next player.';
  else if(!d.dice)status='Your roll.';
  else if(moves.length)status='Move a token \u2014 you rolled a '+d.dice+'. Tap a token on the board to move it.';
@@ -2218,8 +2244,10 @@ function ludoHtml(){
   +(waiting?'<div class="row" style="margin-top:8px;align-items:center;gap:8px"><code style="font-size:13px;background:var(--w08);padding:6px 10px;border-radius:8px">'+esc(LUDO.roomId)+'</code><button type="button" class="btn ghost" data-a="code-copy-room-ludo">Copy code</button></div>':'')
   +'<p class="mute sm" style="margin-top:8px">'+esc(status)+'</p>'
   +'<div style="display:grid;grid-template-columns:repeat(15,1fr);max-width:450px;margin:10px auto 0;border:2px solid rgba(0,0,0,.4);border-radius:8px;overflow:hidden;background:#15151a">'+grid+'</div>'
-  +(myTurn&&d.status==='active'?('<div style="margin-top:12px;display:flex;gap:10px;align-items:center;justify-content:center">'
-   +(d.dice?('<b style="font-size:22px">'+'\u2680\u2681\u2682\u2683\u2684\u2685'[d.dice-1]+'</b>'):'<button type="button" class="btn" data-a="ludo-roll">Roll the dice</button>')
+  +(d.status==='active'&&(myTurn||d.dice||LUDO_ROLLING)?('<div style="margin-top:12px;display:flex;gap:10px;align-items:center;justify-content:center">'
+   +(LUDO_ROLLING?('<b class="ludoRoll" style="font-size:22px">'+'\u2680\u2681\u2682\u2683\u2684\u2685'[LUDO_ROLLING.face-1]+'</b>')
+    :d.dice?('<b style="font-size:22px">'+'\u2680\u2681\u2682\u2683\u2684\u2685'[d.dice-1]+'</b>')
+    :(myTurn?'<button type="button" class="btn" data-a="ludo-roll">Roll the dice</button>':''))
    +'</div>'):'')
   +(d.status==='active'&&!resigned[me]?'<div style="margin-top:12px;text-align:center"><button type="button" class="btn ghost sm" data-a="ludo-resign">Resign</button></div>':'')
   +'</div>';
